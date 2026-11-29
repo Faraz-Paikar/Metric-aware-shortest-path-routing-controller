@@ -1,0 +1,4 @@
+# Keep Linux line endings: the code runs in WSL/Ubuntu even when edited on Windows
+* text=auto eol=lf
+*.png binary
+*.gif binary
