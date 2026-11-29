@@ -7,9 +7,12 @@ font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
 header{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
 h1{font-size:18px;margin:0}h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
-#msg{color:var(--mute);font-size:13px}
-main{display:grid;grid-template-columns:270px 1fr;gap:12px;padding:12px}
-@media(max-width:820px){main{grid-template-columns:1fr}}
+#msg{color:var(--mute);font-size:13px;min-width:0;overflow-wrap:anywhere}
+main{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:12px;padding:12px}
+main>div{min-width:0}.panel{min-width:0;overflow-wrap:anywhere}
+#tabbody{overflow-x:auto}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:8px}header{padding:10px 12px}
+ main>div:last-child{order:-1}}/* phones/narrow windows: map first, controls below */
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}
 button,select,input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
 button{cursor:pointer}button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
@@ -24,9 +27,9 @@ pre{margin:0;font:12px ui-monospace,monospace;white-space:pre-wrap;max-height:30
 .savebar p{margin:0 0 8px}.savebar .row{margin:0}
 h3{font-size:12px;margin:12px 0 6px;color:var(--mute);font-weight:600;border-top:1px solid var(--line);padding-top:10px}
 .cur{font-weight:600;margin-bottom:4px}.cur .tag{font-weight:400;font-size:12px;background:#fff7e6;border:1px solid #f0c36d;border-radius:4px;padding:0 5px;margin-left:4px}
-.files{font-size:12px;color:var(--mute);word-break:break-all}.files div{margin-top:3px}.files b{color:var(--ink);font-weight:600}
+.files{font-size:12px;color:var(--mute);overflow-wrap:anywhere}.files div{margin-top:3px}.files b{color:var(--ink);font-weight:600}
 .panel select{max-width:100%}#hsel,#mnsel{flex:1 1 100%;min-width:0}
-.hint{font-size:12px;color:var(--mute);margin:0;word-break:break-all}
+.hint{font-size:12px;color:var(--mute);margin:0;overflow-wrap:anywhere}
 button.danger{border-color:var(--warn);color:var(--warn)}
 #msg.err{color:var(--warn);font-weight:600}#msg.good{color:var(--ok);font-weight:600}
 .fb{font-size:12.5px;line-height:1.4;margin-top:6px;padding:6px 8px;border-radius:5px;word-break:break-word}
@@ -41,7 +44,8 @@ button:disabled{opacity:.45;cursor:not-allowed}button:disabled:hover{border-colo
 label{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--mute)}
 /* MiniEdit look-alike: colours and sizes copied from minieditBetter.py (class Theme, nodeIcon, styleLink, link lights) */
 .me{background:#000;border:1px solid #26262E;border-radius:8px;overflow:hidden;color:#E6E8EC;
- font-family:Inter,Cantarell,Ubuntu,"Noto Sans","Segoe UI","Helvetica Neue",Helvetica,sans-serif;font-size:13px}
+ font-family:Inter,Cantarell,Ubuntu,"Noto Sans","Segoe UI","Helvetica Neue",Helvetica,sans-serif;font-size:13px;
+ display:flex;flex-direction:column;height:clamp(360px,calc(100vh - 150px),1600px)}
 .me-head{display:flex;align-items:center;gap:6px;background:#09090C;padding:8px 14px;border-bottom:1px solid #26262E;flex-wrap:wrap}
 .me-head b{font-size:15px;color:#F4F4F5;margin-right:4px}.me-sub{color:#9A9AA5;font-size:12px}
 .me-sep{width:1px;align-self:stretch;background:#26262E;margin:0 10px}
@@ -50,8 +54,8 @@ label{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--
 .me-pill{background:#1A1A21;color:#9A9AA5;padding:3px 10px;border-radius:5px;font-weight:700;font-size:12px}
 .me-pill.run{color:#22C55E}
 .me-btn{color:#fff;padding:4px 14px;border-radius:5px;font-weight:600}.me-run{background:#16A34A}.me-stop{background:#DC2626}
-.me-body{display:flex;min-height:0}
-.me-tools{width:94px;flex:none;background:#0C0C10;border-right:1px solid #26262E;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+.me-body{display:flex;flex:1;min-height:0}
+.me-tools{width:94px;flex:none;overflow:hidden;background:#0C0C10;border-right:1px solid #26262E;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
 .me-cap{font-size:10px;font-weight:700;color:#8B8F9A;padding:0 4px 6px;letter-spacing:.04em}
 .me-tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:5px;font-size:12px;border:1px solid transparent}
 .me-tool.on{background:#10244A;color:#3B82F6;border-color:#3B82F6;font-weight:700}
@@ -60,13 +64,18 @@ label{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--
 .me-legend div{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400}
 .me-legend i{display:inline-block;width:24px;height:0;border-top:3px solid #8E96A6;border-radius:2px}
 .me-legend i.c{border-top:3px dashed #F97316}
-.me-canvas{flex:1;min-width:0;overflow:auto;background:#000}
-.me-canvas svg{display:block;width:100%;height:auto;background:#000}
+.me-canvas{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;background:#000}
+.me-canvas svg{position:absolute;inset:0;display:block;width:100%;height:100%;background:#000}
 .me-canvas svg text{font-family:Inter,Cantarell,Ubuntu,"Noto Sans","Segoe UI",Helvetica,sans-serif}
 .me-status{display:flex;gap:10px;background:#0C0C10;border-top:1px solid #26262E;padding:4px 12px;font-size:12px;color:#8B8F9A;flex-wrap:wrap}
 .me-status .t{color:#3B82F6;font-weight:700}.me-status span+span{border-left:1px solid #26262E;padding-left:10px}
 .me-status .grow{flex:1}.me-status #meinfo,.me-status #mecount{color:#E6E8EC}
-@media(max-width:640px){.me-tools,.me-sub,.me-ghost,.me-sep{display:none}}
+@media(max-width:640px){.me-tools,.me-sub,.me-ghost,.me-sep,.me-long{display:none}}
+/* Short windows: icon-only tool palette, like MiniEdit's own compact mode; very short: no palette */
+@media(max-height:760px){.me-tool span,.me-legend{display:none}.me-tool{padding:4px}.me-cap{padding-bottom:2px}}
+@media(max-height:560px){.me-tools{display:none}}
+/* Stacked (narrow) layout: the map gets most of the screen height */
+@media(max-width:820px){.me{height:clamp(300px,calc(70vw + 90px),75vh)}}
 </style></head><body>
 <header><h1>Metric Router Console</h1><span id="msg">Start the controller, then Mininet.</span></header>
 <main><div>
@@ -111,7 +120,7 @@ label{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--
   <div class="me">
    <div class="me-head"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 16 11 5 17 16Z" fill="none" stroke="#60A5FA" stroke-width="2"/><circle cx="5" cy="16" r="3" fill="#60A5FA"/><circle cx="11" cy="5" r="3" fill="#60A5FA"/><circle cx="17" cy="16" r="3" fill="#60A5FA"/></svg>
     <b>MiniEdit</b><span class="me-sub">Mininet network editor</span>
-    <span class="me-right"><span class="me-pill" id="mepill">Network stopped</span><span class="me-pill">View only &middot; use Open MiniEdit to edit</span></span></div>
+    <span class="me-right"><span class="me-pill" id="mepill">Network stopped</span><span class="me-pill">View only<span class="me-long"> &middot; use Open MiniEdit to edit</span></span></span></div>
    <div class="me-body"><div class="me-tools" id="metools"></div>
     <div class="me-canvas"><svg id="svg" viewBox="0 0 1000 600" role="img" aria-label="Network topology"></svg></div></div>
    <div class="me-status"><span class="grow">Click a switch-to-switch link to edit it.</span><span id="meinfo"></span><span id="mecount"></span></div>
@@ -176,22 +185,36 @@ function drawTools(){
 function mePos(n){return n.mx!=null?[n.mx,n.my]:[90+n.x*820,70+n.y*440]}
 // A MiniEdit node is a Tk button: icon on top, bold name below, padx 8 / pady 4, 2px ring
 function nodeBox(kind,id){const [w,h]=ISZ[kind]||[40,30];return[Math.max(w,id.length*8)+20,h+30]}
+// Choose the visible area: the topology's bounds plus a margin, stretched to the canvas's
+// current shape so it fills the space. Small topologies are not blown up past 1.6x.
+function fitBox(x0,y0,x1,y1){
+ const c=$('.me-canvas'),cw=Math.max(c.clientWidth,1),ch=Math.max(c.clientHeight,1),pad=40;
+ let w=x1-x0+pad*2,h=y1-y0+pad*2;
+ w=Math.max(w,520,cw/1.6);h=Math.max(h,320,ch/1.6);
+ if(w/h<cw/ch)w=h*cw/ch;else h=w*ch/cw;
+ const cx=(x0+x1)/2,cy=(y0+y1)/2;
+ return[cx-w/2,cy-h/2,w,h];}
 function drawTopo(){
  const svg=$('#svg');
- if(!topo){svg.setAttribute('viewBox','0 0 1000 600');
+ if(!topo){
+  const[ex,ey,ew,eh]=fitBox(0,0,1000,600);svg.setAttribute('viewBox',`${ex} ${ey} ${ew} ${eh}`);
   svg.innerHTML=`<text x="500" y="286" text-anchor="middle" fill="#8B8F9A" font-size="20" font-weight="700">Your canvas is empty</text><text x="500" y="318" text-anchor="middle" fill="#94A3B8" font-size="13">Open MiniEdit, draw a topology, save it, then Import latest .mn.</text>`;
   $('#mecount').textContent='';return}
  const P={},all=[...topo.switches.map(n=>({kind:'Switch',...n})),...topo.hosts.map(n=>({kind:'Host',...n})),...(topo.controllers||[])];
  all.forEach(n=>P[n.id]=mePos(n));
- // Canvas starts at (0,0) like MiniEdit's, and grows to fit the nodes
- let W=960,H=560;all.forEach(n=>{const[x,y]=P[n.id];W=Math.max(W,x+90);H=Math.max(H,y+80)});
- svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+ // Zoom to the nodes (including their icon boxes) and fill the canvas, whatever its size
+ let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+ all.forEach(n=>{const[x,y]=P[n.id],[bw,bh]=nodeBox(n.kind||'Switch',n.id);
+  x0=Math.min(x0,x-bw/2);y0=Math.min(y0,y-bh/2);x1=Math.max(x1,x+bw/2);y1=Math.max(y1,y+bh/2)});
+ if(!all.length){x0=y0=0;x1=1000;y1=600}
+ const[VX,VY,VW,VH]=fitBox(x0,y0,x1,y1);
+ svg.setAttribute('viewBox',`${VX} ${VY} ${VW} ${VH}`);
  const live=new Map((st.links||[]).map(l=>[key(l.a,l.b),l])),running=!!(pr.mininet&&pr.mininet.running);
  const p=(st.paths||[]).find(x=>x.src===$('#src').value&&x.dst===$('#dst').value),on=new Set();
  if(p)for(let i=0;i<p.path.length-1;i++)on.add(key(p.path[i],p.path[i+1]));
  let h='<defs><pattern id="gmin" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#0D0D12"/></pattern>'
   +'<pattern id="gmaj" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#gmin)"/><path d="M120 0H0V120" fill="none" stroke="#18181F"/></pattern></defs>'
-  +`<rect width="${W}" height="${H}" fill="url(#gmaj)"/>`,lights='',labels='';
+  +`<rect x="${VX}" y="${VY}" width="${VW}" height="${VH}" fill="url(#gmaj)"/>`,lights='',labels='';
  for(const l of topo.control_links||[]){if(!P[l.a]||!P[l.b])continue;const[x1,y1]=P[l.a],[x2,y2]=P[l.b];
   h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#F97316" stroke-width="3" stroke-dasharray="6 4"/>`}
  for(const l of topo.links){if(!P[l.a]||!P[l.b])continue;
@@ -327,5 +350,9 @@ $('#restart').onclick=()=>busy($('#restart'),'Restarting...','proc',()=>post('/a
 $('#src').onchange=$('#dst').onchange=drawTopo;
 loadSaved();drawTools();
 j('/api/miniedit/icons').then(i=>{ICONS=i||{};drawTools();drawTopo()}).catch(()=>{});
+let fitQueued=false;
+if(window.ResizeObserver)new ResizeObserver(()=>{if(fitQueued)return;fitQueued=true;
+ requestAnimationFrame(()=>{fitQueued=false;drawTopo()})}).observe($('.me-canvas'));
+else window.addEventListener('resize',()=>drawTopo());
 poll();setInterval(poll,2500);
 </script></body></html>
