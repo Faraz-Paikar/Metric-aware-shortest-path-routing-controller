@@ -1,358 +1,1441 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Metric Router Console</title>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Communication and Network Security Project</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
-:root{--bg:#e8ecef;--panel:#f6f8f9;--ink:#16222d;--mute:#5b6a76;--line:#b8c3cb;--acc:#087f7a;--warn:#c2410c;--ok:#2f8f4e;
-font-family:"Atkinson Hyperlegible",system-ui,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-size:14px}
-header{padding:12px 18px;border-bottom:1px solid var(--line);display:flex;gap:14px;align-items:baseline;flex-wrap:wrap}
-h1{font-size:18px;margin:0}h2{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
-#msg{color:var(--mute);font-size:13px;min-width:0;overflow-wrap:anywhere}
-main{display:grid;grid-template-columns:minmax(240px,290px) minmax(0,1fr);gap:12px;padding:12px}
-main>div{min-width:0}.panel{min-width:0;overflow-wrap:anywhere}
-#tabbody{overflow-x:auto}
-@media(max-width:820px){main{grid-template-columns:minmax(0,1fr);padding:8px}header{padding:10px 12px}
- main>div:last-child{order:-1}}/* phones/narrow windows: map first, controls below */
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px}
-button,select,input{font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:#fff;color:var(--ink)}
-button{cursor:pointer}button:hover{border-color:var(--acc)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
-.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block}.dot.up{background:var(--ok)}
-.tabs button{border-radius:5px 5px 0 0}table{border-collapse:collapse;width:100%}
-td,th{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-pre{margin:0;font:12px ui-monospace,monospace;white-space:pre-wrap;max-height:300px;overflow:auto}
-.mono{font-family:ui-monospace,monospace;font-size:12px}
-.savebar{background:#fff7e6;border:1px solid #f0c36d;border-radius:6px;padding:10px 12px;margin-bottom:10px}
-.savebar p{margin:0 0 8px}.savebar .row{margin:0}
-h3{font-size:12px;margin:12px 0 6px;color:var(--mute);font-weight:600;border-top:1px solid var(--line);padding-top:10px}
-.cur{font-weight:600;margin-bottom:4px}.cur .tag{font-weight:400;font-size:12px;background:#fff7e6;border:1px solid #f0c36d;border-radius:4px;padding:0 5px;margin-left:4px}
-.files{font-size:12px;color:var(--mute);overflow-wrap:anywhere}.files div{margin-top:3px}.files b{color:var(--ink);font-weight:600}
-.panel select{max-width:100%}#hsel,#mnsel{flex:1 1 100%;min-width:0}
-.hint{font-size:12px;color:var(--mute);margin:0;overflow-wrap:anywhere}
-button.danger{border-color:var(--warn);color:var(--warn)}
-#msg.err{color:var(--warn);font-weight:600}#msg.good{color:var(--ok);font-weight:600}
-.fb{font-size:12.5px;line-height:1.4;margin-top:6px;padding:6px 8px;border-radius:5px;word-break:break-word}
-.fb:empty{display:none}.fb.ok{background:#e8f5ec;color:#1f6b3a}.fb.bad{background:#fdecea;color:#9a2b12}
-.fb.wait{background:#eef2f5;color:var(--mute)}.fb.need{background:transparent;color:var(--mute);padding:0;font-style:italic}
-.panel .hint+.row,.panel .hint+.proc{margin-top:8px}
-.proc .pname{display:inline-flex;flex-direction:column;min-width:96px;line-height:1.2}.proc small{font-size:11px;color:var(--mute)}
-.proc small.run{color:var(--ok)}.proc small.old{color:var(--warn)}
-.warnbox{background:#fff7e6;border:1px solid #f0c36d;border-radius:5px;padding:8px;font-size:12.5px;margin-top:4px}
-.warnbox button{margin-top:6px}
-button:disabled{opacity:.45;cursor:not-allowed}button:disabled:hover{border-color:var(--line)}
-label{display:inline-flex;gap:4px;align-items:center;font-size:13px;color:var(--mute)}
-/* MiniEdit look-alike: colours and sizes copied from minieditBetter.py (class Theme, nodeIcon, styleLink, link lights) */
-.me{background:#000;border:1px solid #26262E;border-radius:8px;overflow:hidden;color:#E6E8EC;
- font-family:Inter,Cantarell,Ubuntu,"Noto Sans","Segoe UI","Helvetica Neue",Helvetica,sans-serif;font-size:13px;
- display:flex;flex-direction:column;height:clamp(360px,calc(100vh - 150px),1600px)}
-.me-head{display:flex;align-items:center;gap:6px;background:#09090C;padding:8px 14px;border-bottom:1px solid #26262E;flex-wrap:wrap}
-.me-head b{font-size:15px;color:#F4F4F5;margin-right:4px}.me-sub{color:#9A9AA5;font-size:12px}
-.me-sep{width:1px;align-self:stretch;background:#26262E;margin:0 10px}
-.me-ghost{color:#E6E8EC;padding:3px 9px;border-radius:5px}
-.me-right{margin-left:auto;display:flex;gap:8px;align-items:center}
-.me-pill{background:#1A1A21;color:#9A9AA5;padding:3px 10px;border-radius:5px;font-weight:700;font-size:12px}
-.me-pill.run{color:#22C55E}
-.me-btn{color:#fff;padding:4px 14px;border-radius:5px;font-weight:600}.me-run{background:#16A34A}.me-stop{background:#DC2626}
-.me-body{display:flex;flex:1;min-height:0}
-.me-tools{width:94px;flex:none;overflow:hidden;background:#0C0C10;border-right:1px solid #26262E;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
-.me-cap{font-size:10px;font-weight:700;color:#8B8F9A;padding:0 4px 6px;letter-spacing:.04em}
-.me-tool{display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 4px;border-radius:5px;font-size:12px;border:1px solid transparent}
-.me-tool.on{background:#10244A;color:#3B82F6;border-color:#3B82F6;font-weight:700}
-.me-tool img{max-height:32px}
-.me-legend{border-top:1px solid #26262E;margin-top:10px;padding-top:10px;font-size:10px;font-weight:700;color:#8B8F9A}
-.me-legend div{display:flex;align-items:center;gap:6px;margin-top:6px;font-weight:400}
-.me-legend i{display:inline-block;width:24px;height:0;border-top:3px solid #8E96A6;border-radius:2px}
-.me-legend i.c{border-top:3px dashed #F97316}
-.me-canvas{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;background:#000}
-.me-canvas svg{position:absolute;inset:0;display:block;width:100%;height:100%;background:#000}
-.me-canvas svg text{font-family:Inter,Cantarell,Ubuntu,"Noto Sans","Segoe UI",Helvetica,sans-serif}
-.me-status{display:flex;gap:10px;background:#0C0C10;border-top:1px solid #26262E;padding:4px 12px;font-size:12px;color:#8B8F9A;flex-wrap:wrap}
-.me-status .t{color:#3B82F6;font-weight:700}.me-status span+span{border-left:1px solid #26262E;padding-left:10px}
-.me-status .grow{flex:1}.me-status #meinfo,.me-status #mecount{color:#E6E8EC}
-@media(max-width:640px){.me-tools,.me-sub,.me-ghost,.me-sep,.me-long{display:none}}
-/* Short windows: icon-only tool palette, like MiniEdit's own compact mode; very short: no palette */
-@media(max-height:760px){.me-tool span,.me-legend{display:none}.me-tool{padding:4px}.me-cap{padding-bottom:2px}}
-@media(max-height:560px){.me-tools{display:none}}
-/* Stacked (narrow) layout: the map gets most of the screen height */
-@media(max-width:820px){.me{height:clamp(300px,calc(70vw + 90px),75vh)}}
-</style></head><body>
-<header><h1>Metric Router Console</h1><span id="msg">Start the controller, then Mininet.</span></header>
-<main><div>
- <div class="panel"><h2>Topology</h2>
-  <div id="tname" class="cur"></div>
-  <div id="tfiles" class="files"></div>
-  <h3>From MiniEdit</h3>
-  <div class="row"><button id="me">Open MiniEdit</button><button id="imp" class="on">Import latest .mn</button></div>
-  <div class="row" id="mnrow" hidden><select id="mnsel" aria-label="MiniEdit files found"></select><button id="mnimp">Import</button></div>
-  <p class="hint" id="mnhint">MiniEdit saves into this project's <span class="mono">topologies</span> folder by default.</p>
-  <h3>Saved in the dashboard</h3>
-  <div class="row"><select id="tsel" aria-label="Saved topologies"></select><button id="tuse">Use</button><button id="tdel">Delete</button></div>
-  <h3>History</h3>
-  <div class="row"><button id="hback" title="Go back to the topology that was loaded before this one">&larr; Back to previous</button></div>
-  <div class="row" id="hrow"><select id="hsel" aria-label="Earlier topologies"></select><button id="hrest">Restore</button></div>
-  <p class="hint" id="hhint">Every topology the dashboard replaces is kept here (last 40).</p></div>
- <div class="panel"><h2>Processes</h2>
-  <p class="hint">Start the controller, then Mininet. Both use the topology loaded above.</p>
-  <div class="row proc"><span class="dot" id="d-controller"></span><span class="pname">1. Controller<small id="s-controller">stopped</small></span><button data-a="controller/start">Start</button><button data-a="controller/stop">Stop</button></div>
-  <div class="row proc"><span class="dot" id="d-mininet"></span><span class="pname">2. Mininet<small id="s-mininet">stopped</small></span><button data-a="mininet/start">Start</button><button data-a="mininet/stop">Stop</button></div>
-  <div class="warnbox" id="stale" hidden>The loaded topology changed since these started, so they are still running the old one. <button id="restart">Restart both</button></div>
-  <div class="fb" id="fb-proc" aria-live="polite"></div></div>
- <div class="panel"><h2>Cost metric</h2>
-  <p class="hint">What the controller minimises when it picks a path: hop = fewest switches, capacity = favour high-bandwidth links, delay = lowest total delay.</p>
-  <div class="row" id="metrics"></div>
-  <div class="fb" id="fb-metric" aria-live="polite"></div></div>
- <div class="panel"><h2>Traffic</h2>
-  <p class="hint">Send traffic between two hosts. The first ping installs the route (shown in blue on the map).</p>
-  <div class="row"><label>From <select id="src"></select></label><label>to <select id="dst"></select></label></div>
-  <div class="row"><button id="ping">Ping</button><button id="iperf">iperf3</button><button id="test">Run test suite</button></div>
-  <div class="fb" id="fb-traffic" aria-live="polite"></div></div>
- <div class="panel" id="edit" hidden><h2 id="etitle">Link</h2>
-  <p class="hint">Change this link on the running network; the controller recomputes paths.</p>
-  <div class="row"><label>Mbps <input id="ebw" size="5" inputmode="decimal"></label><label>ms <input id="edl" size="5" inputmode="decimal"></label></div>
-  <div class="row"><button id="eapply">Apply</button><button id="edown">Take down</button><button id="eup">Bring up</button><button id="eclose">Close</button></div>
-  <div class="fb" id="fb-edit" aria-live="polite"></div></div>
-</div><div>
- <div class="panel">
-  <div class="savebar" id="savebar" hidden>
-   <p id="savemsg"></p>
-   <div class="row"><input id="savename" size="18" aria-label="Name to save as"><button id="saveyes" class="on">Save to dashboard</button><button id="saveno">Don't save</button></div></div>
-  <div class="me">
-   <div class="me-head"><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M5 16 11 5 17 16Z" fill="none" stroke="#60A5FA" stroke-width="2"/><circle cx="5" cy="16" r="3" fill="#60A5FA"/><circle cx="11" cy="5" r="3" fill="#60A5FA"/><circle cx="17" cy="16" r="3" fill="#60A5FA"/></svg>
-    <b>MiniEdit</b><span class="me-sub">Mininet network editor</span>
-    <span class="me-right"><span class="me-pill" id="mepill">Network stopped</span><span class="me-pill">View only<span class="me-long"> &middot; use Open MiniEdit to edit</span></span></span></div>
-   <div class="me-body"><div class="me-tools" id="metools"></div>
-    <div class="me-canvas"><svg id="svg" viewBox="0 0 1000 600" role="img" aria-label="Network topology"></svg></div></div>
-   <div class="me-status"><span class="grow">Click a switch-to-switch link to edit it.</span><span id="meinfo"></span><span id="mecount"></span></div>
+:root{--bg:#0C0C0B;--panel:#121210;--line:#2A2925;--line2:#3F3D37;--ink:#F2EFE6;--mute:#9A968A;
+--acc:#C8F53C;--pick:#FF9F1C;--bad:#FF5A3C;--wrr2:#4DA3FF;
+--mono:'IBM Plex Mono',ui-monospace,monospace;--disp:'Bricolage Grotesque','IBM Plex Sans',system-ui,sans-serif}
+*{box-sizing:border-box}
+/* Live delay tab: chart roles (validated on the dark panel: blue/orange CVD ΔE 27.5, contrast >= 3:1) */
+:root{--s1:#338ced;--s2:#e76624}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:14px}
+.tile{border:1px solid var(--line);border-radius:6px;padding:10px 12px}
+.tile .v{font:600 24px/1.2 var(--mono);color:var(--ink)}
+.live-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+.lcard{border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+.lkey{display:inline-flex;align-items:center;gap:6px;margin-right:14px}
+.lkey i{display:inline-block;width:12px;height:12px;border-radius:2px}
+#vtip{position:fixed;pointer-events:none;background:#1B1B18;border:1px solid var(--line2);border-radius:4px;padding:6px 9px;font:12px/1.5 var(--mono);color:var(--ink);z-index:60;white-space:pre}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 'IBM Plex Sans',system-ui,sans-serif}
+::selection{background:var(--acc);color:#0C0C0B}
+h1,h2{margin:0}
+h1{font:800 clamp(38px,5.4vw,72px)/.92 var(--disp);letter-spacing:-.035em}
+h1 i{font-style:normal;color:var(--acc)}
+h2{font:500 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+main{counter-reset:sec}
+main h2{counter-increment:sec}
+main h2::before{content:counter(sec,decimal-leading-zero);color:var(--acc);margin-right:10px}
+.app{display:flex;flex-wrap:wrap;min-height:100vh}
+aside{flex:1 1 230px;max-width:100%;border-right:1px solid var(--line);padding:26px 20px;display:flex;flex-direction:column;gap:22px}
+main{flex:999 1 560px;min-width:0;padding:30px 32px 40px;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;flex-direction:column;align-items:flex-start;gap:12px;font:800 17px/1 var(--disp);letter-spacing:-.01em;text-transform:uppercase}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:20px;min-width:0}
+.side-card{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:10px}
+.mute{color:var(--mute)}.small{font-size:12.5px}.mono{font-family:var(--mono)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.between{justify-content:space-between}
+button,select,input{font:inherit;color:var(--ink);min-height:40px;border-radius:4px;border:1px solid var(--line2);background:transparent;padding:0 14px}
+select,input{background:var(--bg);padding:0 10px;min-width:0}
+input[type=number]{width:96px;font-family:var(--mono)}
+button{cursor:pointer;font-weight:500;transition:border-color .15s,color .15s,background .15s,transform .1s}
+button:hover:not(:disabled){border-color:var(--acc);color:var(--acc)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:focus-visible,select:focus-visible,input:focus-visible,svg [tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.38;cursor:not-allowed}
+button.primary,button.on,button.primary:hover:not(:disabled),button.on:hover:not(:disabled){background:var(--acc);border-color:var(--acc);color:#0C0C0B;font-weight:600}
+button.danger{border-color:#6E2A1C;color:var(--bad)}
+button.danger:hover:not(:disabled){border-color:var(--bad);color:var(--bad)}
+label{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);display:flex;flex-direction:column;gap:6px}
+label select,label input{font:14px 'IBM Plex Sans',sans-serif;letter-spacing:0;text-transform:none}
+.seg{display:flex;flex-wrap:wrap;gap:0;border:1px solid var(--line2);border-radius:4px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-height:44px;padding:0 20px;font:500 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.seg button+button{border-left:1px solid var(--line2)}
+.dot{width:8px;height:8px;border-radius:1px;background:#3F3D37;flex:none}
+.dot.up{background:var(--acc);box-shadow:0 0 10px rgba(200,245,60,.7)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--line);gap:1px}
+.tile{background:var(--bg);padding:16px 18px 18px;display:flex;flex-direction:column;gap:10px}
+.tile span{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute)}
+.tile b{font:700 40px/1 var(--disp);letter-spacing:-.03em}
+.tile.hot b{color:var(--acc)}
+.cols{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-start}
+.cols>.map{flex:999 1 520px}.cols>.right{flex:1 1 320px;min-width:0;display:flex;flex-direction:column;gap:22px}
+svg#map{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:4px;touch-action:none;background-color:#0E0E0D;
+background-image:linear-gradient(#191917 1px,transparent 1px),linear-gradient(90deg,#191917 1px,transparent 1px);background-size:40px 40px}
+.fb{font-size:13px;padding:9px 11px;border-radius:4px;overflow-wrap:anywhere}.fb:empty{display:none}
+.fb.ok{background:#1B2408;color:#D9F77A}.fb.bad{background:#2C120C;color:#FFB4A3}.fb.wait{background:#1A1916;color:var(--mute)}
+.bar{border:1px solid var(--line);border-radius:4px;padding:10px 12px}
+.warn{border-color:#5A3A0A;background:#1F1607;color:#FFC46B}
+table{border-collapse:collapse;width:100%}
+th{text-align:left;font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);padding:9px 10px;border-bottom:1px solid var(--line2)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+tbody tr:hover td{background:#161613}
+.scroll{overflow-x:auto}
+pre{margin:0;font:12px/1.55 var(--mono);white-space:pre-wrap;max-height:320px;overflow:auto;color:#CFCBBF}
+.tabs{display:flex;flex-wrap:wrap;gap:4px 22px;margin-bottom:16px;border-bottom:1px solid var(--line)}
+.tabs button,.tabs button.on,.tabs button:hover:not(:disabled){border:0;border-bottom:2px solid transparent;border-radius:0;padding:0;min-height:44px;margin-bottom:-1px;background:none;color:var(--mute);font:500 12.5px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.tabs button:hover:not(:disabled){color:var(--ink)}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--acc)}
+.pathline{font:500 15px var(--mono);color:var(--acc);overflow-wrap:anywhere}
+.pred{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border:1px solid var(--line);border-radius:4px}
+.pred.cur{border-color:var(--acc);background:#161D06}
+.glow{filter:drop-shadow(0 0 7px rgba(200,245,60,.55))}
+@keyframes pulse{50%{opacity:.3}}
+@keyframes ring{0%{opacity:.55;transform:scale(.8)}100%{opacity:0;transform:scale(1.45)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.pulse{animation:pulse 1.6s ease-in-out infinite}
+.ring{transform-box:fill-box;transform-origin:center;animation:ring 2.2s ease-out infinite}
+main>*{animation:rise .55s cubic-bezier(.2,.7,.2,1) both}
+main>*:nth-child(2){animation-delay:.06s}main>*:nth-child(3){animation-delay:.12s}main>*:nth-child(4){animation-delay:.18s}
+.now{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid var(--line2);border-radius:4px;background:#161613}
+.now .k,.tgroup{font:500 10.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
+.now b{font:700 19px/1.15 var(--disp);overflow-wrap:anywhere}
+.state{font:500 12px var(--mono);color:var(--mute)}.state.run{color:var(--acc)}.state.warn{color:#FFC46B}
+.tgroup{margin:4px 0 6px}
+.titem{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:4px;margin-bottom:6px}
+.titem.cur{border-color:var(--acc);background:#161D06}
+.titem .txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.titem .txt b{font-weight:600;overflow-wrap:anywhere}.titem .txt span{font-size:12px;color:var(--mute)}
+.titem button{min-height:34px;padding:0 10px}
+.titem .tag{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--acc)}
+.titem.mn{flex-wrap:wrap}.titem.mn .prm{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}
+.prm label,.mn-links label{gap:4px}.prm input[type=number],.mn-links input[type=number]{width:76px;min-height:34px}
+.mn-links{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px}
+details.help{border:1px solid var(--line);border-radius:4px;padding:0 12px;margin-bottom:14px;background:#141412}
+details.help summary{cursor:pointer;padding:10px 0;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+details.help summary:hover{color:var(--ink)}details.help[open] summary{color:var(--acc)}
+details.help .hrow{display:grid;grid-template-columns:minmax(120px,170px) 1fr;gap:4px 16px;padding:8px 0;border-top:1px solid var(--line);font-size:13px;line-height:1.5}
+details.help .hrow>b{color:var(--ink);font-weight:600}details.help .hrow>div{color:#CFCBBF}
+@media (max-width:640px){details.help .hrow{grid-template-columns:1fr}}
+@keyframes flash{0%,100%{stroke-opacity:.08}50%{stroke-opacity:.55}}
+.flash{animation:flash .9s ease-in-out 6;stroke-opacity:.08}
+[data-show]{cursor:pointer}
+.pred[data-show]:hover,.pathline[data-show]:hover{border-color:#FF9F1C}
+.pred.sel{border-color:#FF9F1C;background:#1F1607}
+.pred.wrr1{border-left:4px solid var(--acc)}.pred.wrr2{border-left:4px solid var(--wrr2)}
+.sw1,.sw2{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin:0 4px 0 2px}.sw1{background:var(--acc)}.sw2{background:var(--wrr2)}
+.pred .go{font:500 11px var(--mono);letter-spacing:.06em;color:var(--mute)}.pred.sel .go{color:#FF9F1C}
+tr[data-show]:hover td{background:#1F1607}tr.sel td{background:#2A1A05}
+td.ok{color:var(--acc)}td.bad{color:var(--bad);font-weight:600}
+.pathline[data-show]{border:1px dashed transparent;border-radius:4px;padding:2px 4px;margin:0 -4px}
+.steps{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:4px}
+.steps thead th{position:sticky;top:0;background:var(--panel)}
+.steps td{font-size:13px;line-height:1.5}.steps td:first-child{width:36px}.steps td:last-child{width:30%;color:#CFCBBF}
+.steps tr.set td{background:#141A06}.steps tr.end td{background:#1B2408}.steps tr.dim td{color:var(--mute)}.steps tr.bad td{color:var(--bad)}
+.steps tr[data-step]{cursor:pointer}.steps tr[data-step]:hover td{background:#1F1607}
+@media (prefers-reduced-motion:reduce){.pulse,.ring,main>*{animation:none}.pkt,.ring{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+
+<aside>
+  <div class="brand">
+    <svg aria-hidden="true" width="30" height="44" viewBox="0 0 30 44"><path d="M5 22L25 7M5 22l20 15" stroke="#6B685E" stroke-width="1.5" fill="none"/><rect x="1" y="18" width="8" height="8" fill="#C8F53C"/><rect x="21" y="3" width="8" height="8" fill="#F2EFE6"/><rect x="21" y="33" width="8" height="8" fill="#F2EFE6"/></svg>
+    <span>Communication<br>and Network<br>Security Project</span>
   </div>
-  <div class="mono" style="margin-top:6px;color:var(--mute)">Blue: active path for the selected pair. Link lights: green = controller sees the link, red = down, grey = Mininet not running. Green ring: switch connected to the controller. Click a link to edit it.</div></div>
- <div class="panel"><div class="row tabs" id="tabs"></div><div id="tabbody"></div></div>
-</div></main>
+
+  <div class="side-card">
+    <h2>Processes</h2>
+    <div class="row between"><span class="row"><span class="dot" id="dot-controller"></span>Controller</span><button id="btn-controller">Start</button></div>
+    <div class="row between"><span class="row"><span class="dot" id="dot-mininet"></span>Mininet</span><button id="btn-mininet">Start</button></div>
+    <div class="bar warn small" id="stale" hidden>The loaded topology changed since these were started.
+      <div style="margin-top:8px"><button id="btn-restart">Restart both</button></div></div>
+    <div class="fb" id="fb-proc"></div>
+    <div class="small mute">Start the controller first, then Mininet.</div>
+  </div>
+
+  <div class="side-card">
+    <h2>Topology</h2>
+    <div class="now">
+      <span class="k">Loaded now</span>
+      <b id="topo-name">none</b>
+      <span class="small mute" id="topo-size"></span>
+      <span class="state" id="topo-state"></span>
+    </div>
+    <div class="bar warn small" id="save-row" hidden>
+      This one is not saved yet. Save it to keep it in the list.
+      <div class="row" style="margin-top:8px"><input id="save-name" aria-label="Name to save as" placeholder="name" style="flex:1"><button id="btn-save" class="primary">Save</button></div>
+    </div>
+    <div id="topo-list"></div>
+    <div id="mn-topos"></div>
+    <div class="row"><button id="btn-undo" title="Go back to the topology that was loaded before the last change">Undo last change</button></div>
+    <div class="fb" id="fb-topo"></div>
+    <div class="small mute">To make a new one, click <b style="color:var(--ink)">Edit</b> above the map, or draw it in MiniEdit and click <b style="color:var(--ink)">Import .mn</b>.</div>
+  </div>
+
+  <div class="side-card small mute">
+    <div>Dashboard <span class="mono" style="color:var(--ink)">:5000</span></div>
+    <div>Controller REST <span class="mono" style="color:var(--ink)">:8081</span></div>
+    <div>OpenFlow <span class="mono" style="color:var(--ink)">:6653</span></div>
+    <div>Mininet commands <span class="mono" style="color:var(--ink)">:8090</span></div>
+    <div id="mock-note" hidden style="color:#FFC46B">Mock mode: sample data, no network.</div>
+  </div>
+</aside>
+
+<main>
+  <header class="row between" style="align-items:flex-end">
+    <div>
+      <div class="row small mono" id="live" style="letter-spacing:.08em;text-transform:uppercase"><span class="dot"></span><span>Controller offline</span></div>
+      <h1 style="margin-top:10px">Choose your metric.<br>See the path<i>.</i></h1>
+    </div>
+    <div>
+      <div class="mono mute" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:8px">Routing metric</div>
+      <div class="seg" id="metrics"></div>
+      <div class="mono mute" style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;margin:12px 0 8px">Routing algorithm</div>
+      <div class="seg" id="algos"></div>
+    </div>
+  </header>
+
+  <div class="tiles">
+    <div class="tile"><span class="small mute">Switches discovered</span><b id="t-sw">–</b></div>
+    <div class="tile"><span class="small mute">Links discovered</span><b id="t-ln">–</b></div>
+    <div class="tile"><span class="small mute">Hosts discovered</span><b id="t-ho">–</b></div>
+    <div class="tile hot"><span class="small mute" id="t-cost-label">Path cost</span><b id="t-cost">–</b></div>
+    <div class="tile"><span class="small mute">Last convergence</span><b id="t-conv">–</b></div>
+  </div>
+
+  <div class="cols">
+    <section class="card map">
+      <div class="row between">
+        <h2 id="map-title">Topology</h2>
+        <div class="row">
+          <div class="seg"><button id="mode-view" style="min-height:40px">View</button><button id="mode-edit" style="min-height:40px">Edit</button></div>
+          <button id="btn-miniedit" title="Optional: open the same topology in MiniEdit">Open MiniEdit</button>
+          <button id="btn-import" title="Load the newest file saved from MiniEdit">Import .mn</button>
+        </div>
+      </div>
+      <div class="bar row" id="edit-tools" hidden style="margin-top:12px">
+        <span class="small mute">Tool</span>
+        <button data-tool="move">Move</button><button data-tool="switch">Add switch</button><button data-tool="host">Add host</button>
+        <button data-tool="link">Add link</button><button data-tool="delete" class="danger">Delete</button>
+        <span style="flex:1"></span>
+        <button id="edit-cancel">Cancel</button><button id="edit-apply" class="primary">Apply topology</button>
+      </div>
+      <div class="small mute" id="map-hint" style="margin:10px 0"></div>
+      <div class="bar row between small" id="hl-bar" hidden style="margin-bottom:10px;border-color:#6B4A12;background:#1F1607">
+        <span><span style="color:#FF9F1C" id="hl-label"></span> <span class="mono" id="hl-path"></span></span>
+        <button id="hl-clear" style="min-height:32px">Clear</button></div>
+      <svg id="map" viewBox="0 0 1000 560" role="group" aria-label="Network topology"></svg>
+      <div class="fb" id="fb-map" style="margin-top:10px"></div>
+    </section>
+
+    <div class="right">
+      <section class="card" style="display:flex;flex-direction:column;gap:12px">
+        <h2>Route</h2>
+        <div class="row">
+          <label style="flex:1">Source<select id="src"></select></label>
+          <label style="flex:1">Destination<select id="dst"></select></label>
+        </div>
+        <div class="row"><button id="btn-ping" class="primary">Ping</button><button id="btn-trace" title="Show every switch the packets pass through, from the flow tables">Traceroute</button><button id="btn-iperf">iperf3</button></div>
+        <div class="row"><button id="btn-pingall" title="Ping every host from every other host">Ping all hosts</button><button id="btn-test">Run test suite</button></div>
+        <div class="row"><button id="btn-lb" title="Load management: share each pair's new flows over its shortest paths">Load balancing: off</button>
+          <select id="lb-mode" aria-label="Load management strategy" title="How each new flow is given a path"><option value="wrr">Weighted round robin</option><option value="random">Random</option><option value="metric2">Second metric aware</option><option value="second">Second shortest path</option></select>
+          <select id="lb-m2" aria-label="Second metric" title="The second metric that weights the paths: one of the two metrics the routes are not chosen by" hidden></select><button id="btn-lbtest" title="Send 24 UDP flows of 1514-byte packets from Source to Destination and show which path each took">Load test</button></div>
+        <div class="fb" id="fb-route"></div>
+        <div><div class="small mute">Installed path</div><div class="pathline" id="installed">–</div></div>
+        <div id="lbpaths" style="display:flex;flex-direction:column;gap:8px"></div>
+        <div>
+          <div class="small mute" style="margin-bottom:6px">Predicted shortest path under each metric (computed in the browser from the loaded topology)</div>
+          <div id="predicted" style="display:flex;flex-direction:column;gap:8px"></div>
+        </div>
+      </section>
+
+      <section class="card" style="display:flex;flex-direction:column;gap:12px">
+        <h2 id="link-title">Link</h2>
+        <div class="row between"><span class="small mute" id="links-down-list"></span><button id="links-up-all" title="Bring every link that is down back up">Bring all links up</button></div>
+        <div class="small mute" id="link-empty">Click a switch-to-switch link on the map to change it.</div>
+        <div id="link-form" hidden style="display:flex;flex-direction:column;gap:12px">
+          <div class="small" id="link-status"></div>
+          <div class="row"><label>Capacity (Mbps)<input type="number" id="link-bw" min="0.1" step="any"></label><label>Delay (ms)<input type="number" id="link-delay" min="0" step="any"></label></div>
+          <div class="row"><button id="link-apply" class="primary">Apply</button><button id="link-down" class="danger">Take down</button><button id="link-up">Bring up</button></div>
+        </div>
+        <div class="fb" id="fb-link"></div>
+        <dialog id="newlink-dlg" style="background:var(--panel);color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:20px 22px;max-width:380px">
+          <form method="dialog" id="newlink-form" style="display:flex;flex-direction:column;gap:12px">
+            <div id="newlink-title" style="font-family:var(--mono);color:var(--acc);letter-spacing:.12em;text-transform:uppercase;font-size:.95rem">New link</div>
+            <div class="small mute">Enter this link's capacity and delay. Routing uses them, so both are required.</div>
+            <div class="row"><label>Capacity (Mbps)<input type="number" id="newlink-bw" min="0.1" step="any" required></label><label>Delay (ms)<input type="number" id="newlink-delay" min="0" step="any" required></label></div>
+            <div class="fb" id="fb-newlink"></div>
+            <div class="row"><button type="submit" value="ok" class="primary" id="newlink-ok">Add link</button><button type="button" id="newlink-cancel">Cancel</button></div>
+          </form>
+        </dialog>
+        <div id="link-changes" style="display:flex;flex-direction:column;gap:8px"></div>
+      </section>
+    </div>
+  </div>
+
+  <section class="card">
+    <div class="tabs" id="tabs"></div>
+    <div class="scroll" id="tab-body"></div>
+  </section>
+
+  <section class="card">
+    <div class="row between" style="margin-bottom:12px"><h2 id="steps-title">Shortest-path steps</h2><span class="small mute mono" id="steps-sub"></span></div>
+    <div id="steps-body"></div>
+  </section>
+</main>
+</div>
+
 <script>
-const $=s=>document.querySelector(s),METRICS=['hop','capacity','delay'];
-let topo=null,st={offline:true},pr={},tab='Paths',sel=null,extra='',ICONS={};
-const j=async(u,o)=>(await fetch(u,o)).json();
-const post=(u,b)=>j(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})});
-const say=r=>{const m=$('#msg');m.textContent=r.error||r.note||(r.ok===false?'Failed':'Done');m.className=r.error||r.ok===false?'err':r.note?'good':''};
-let mnFiles=[],hist=[];const PROTECTED=['default','original'];
-const fp=f=>f?(f.windows||f.path):'';
-const plural=(n,one,many)=>`${n} ${n===1?one:(many||one+'s')}`;
-const key=(a,b)=>[a,b].sort().join('|');
-const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function poll(){
- topo=await j('/api/topology');st=await j('/api/ctl/state');pr=await j('/api/procs');mnFiles=await j('/api/mn_files');hist=await j('/api/history');
- if(tab==='Flow tables')extra=await j('/api/ctl/flows');
- if(tab==='Convergence log')extra=await j('/api/ctl/log');
- render();}
-function render(){
- for(const n of['controller','mininet'])$('#d-'+n).className='dot'+(pr[n]&&pr[n].running?' up':'');
- gate();
- $('#tname').innerHTML=topo?`Loaded: ${esc(topo.name)}${topo.unsaved?'<span class="tag">not saved</span>':''}`:'No topology loaded yet.';
- $('#tfiles').innerHTML=!topo?'Open MiniEdit, draw and save a topology, then click Import.':
-  `<div>${plural(topo.switches.length,'switch','switches')}, ${plural(topo.hosts.length,'host')}, ${plural(topo.links.length,'link')}</div>`
-  +(topo.source_file?`<div><b>MiniEdit file:</b> ${esc(fp(topo.source_file))}</div>`:'')
-  +(topo.saved_file?`<div><b>Saved copy:</b> ${esc(fp(topo.saved_file))}</div>`:topo.unsaved?'<div><b>Saved copy:</b> none yet (choose above the canvas)</div>':'');
- const sig=mnFiles.map(f=>f.path+f.mtime).join();
- if($('#mnsel').dataset.sig!==sig){const v=$('#mnsel').value;$('#mnsel').dataset.sig=sig;
-  $('#mnsel').innerHTML=mnFiles.map(f=>`<option value="${esc(f.path)}" ${f.path===v?'selected':''} title="${esc(fp(f))}">${esc(f.name)} · ${esc(f.age)}</option>`).join('')}
- else mnFiles.forEach((f,i)=>{const o=$('#mnsel').options[i];if(o)o.textContent=`${f.name} · ${f.age}`});
- $('#mnrow').hidden=!mnFiles.length;
- $('#mnhint').innerHTML=mnFiles.length?`${mnFiles.length} MiniEdit file${mnFiles.length===1?'':'s'} found. Newest: <span class="mono">${esc(fp(mnFiles[0]))}</span>`
-  :'No .mn files found yet. In MiniEdit click <b>Save</b>; it saves into this project\'s <span class="mono">topologies</span> folder.';
- $('#tdel').disabled=PROTECTED.includes($('#tsel').value);
- const hsig=hist.map(h=>h.id).join();
- if($('#hsel').dataset.sig!==hsig){const v=$('#hsel').value;$('#hsel').dataset.sig=hsig;
-  $('#hsel').innerHTML=hist.map(h=>`<option value="${h.id}" ${h.id===v?'selected':''} title="${esc(h.reason)}">${esc(h.name)} · ${esc(h.counts)} · ${esc(h.age)}</option>`).join('')}
- else hist.forEach((h,i)=>{const o=$('#hsel').options[i];if(o)o.textContent=`${h.name} · ${h.counts} · ${h.age}`});
- $('#hrow').hidden=!hist.length;$('#hback').disabled=!hist.length;
- $('#hback').textContent=hist.length?`← Back to ${hist[0].name}`:'← Back to previous';
- $('#hhint').textContent=hist.length?`${hist.length} earlier topolog${hist.length===1?'y':'ies'} kept. Restoring one keeps the current one in History too.`
-  :'Nothing yet. Each topology the dashboard replaces (import, Use, restore) is kept here.';
- $('#metrics').innerHTML=METRICS.map(m=>`<button data-m="${m}" class="${st.metric===m&&!st.offline?'on':''}" ${ctlUp()?'':'disabled'} title="${ctlUp()?'Route by '+m:'Start the controller first'}">${m}</button>`).join('');
- const hs=(topo?topo.hosts:[]).map(h=>h.id),opt=(v)=>hs.map(h=>`<option ${h===v?'selected':''}>${h}</option>`).join('');
- if(!$('#src').dataset.n||$('#src').dataset.n!=hs.join()){$('#src').innerHTML=opt(hs[0]);$('#dst').innerHTML=opt(hs[hs.length-1]);$('#src').dataset.n=hs.join()}
- drawTopo();drawSave();drawTab();}
+'use strict';
+/* ------------------------------------------------------------------------------------------------
+   Communication and Network Security Project: dashboard (single page, no libraries).
+   It talks only to the Flask server in dashboard/app.py:
+     /api/topology        the topology FILE that is loaded (what Mininet is started with)
+     /api/ctl/state       what the Ryu controller DISCOVERED and computed (switches, links, hosts, paths)
+     /api/ctl/log|flows   convergence log and flow tables, straight from the controller
+     /api/net, /api/link  ping / iperf3 / link changes, passed on to the running Mininet network
+   Add ?mock=1 to the address to try the page with sample data and no network.
+   ------------------------------------------------------------------------------------------------ */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const MOCK = new URLSearchParams(location.search).has('mock');
+const METRICS = [['hop', 'Hop count'], ['capacity', 'Capacity'], ['delay', 'Delay']];
+const ALGOS = [['dijkstra', 'Dijkstra'], ['astar', 'A*'], ['bellman_ford', 'Bellman-Ford']];
+const algoName = id => (ALGOS.find(a => a[0] === id) || [id, id])[1];
+const REF_BW = 1000;
+const isSS = l => l.a[0] === 's' && l.b[0] === 's';
+const key = (a, b) => [a, b].sort().join('|');
+const num = v => Number.isInteger(v) ? String(v) : (Math.round(v * 1000) / 1000).toString();
 
-// ---------- MiniEdit-style canvas ----------
-// Icon pixel sizes of the GIFs embedded in miniedit (served by /api/miniedit/icons)
-const ISZ={Switch:[46,32],LegacySwitch:[50,24],LegacyRouter:[50,24],Controller:[48,48],Host:[32,24],NetLink:[22,22]};
-const TOOLS=[['Select','Select'],['Host','Host'],['Switch','Switch'],['LegacySwitch','L2 Switch'],['LegacyRouter','Router'],['NetLink','Link'],['Controller','Controller']];
-function drawTools(){
- const arrow='<svg width="16" height="20" viewBox="0 0 16 20" aria-hidden="true"><path d="M2 1v15l4-4 3 7 2-1-3-7h6Z" fill="#E6E8EC" stroke="#000"/></svg>';
- $('#metools').innerHTML='<div class="me-cap">TOOLS</div>'+TOOLS.map(([k,l])=>`<div class="me-tool">${ICONS[k]?`<img src="${ICONS[k]}" alt="">`:k==='Select'?arrow:''}<span>${l}</span></div>`).join('')
- +'<div class="me-legend">LINKS<div><i></i>Data</div><div><i class="c"></i>Control</div></div>';}
-// Exact MiniEdit canvas position when the topology came from a .mn file; older files (default.json) only have 0..1 coords
-function mePos(n){return n.mx!=null?[n.mx,n.my]:[90+n.x*820,70+n.y*440]}
-// A MiniEdit node is a Tk button: icon on top, bold name below, padx 8 / pady 4, 2px ring
-function nodeBox(kind,id){const [w,h]=ISZ[kind]||[40,30];return[Math.max(w,id.length*8)+20,h+30]}
-// Choose the visible area: the topology's bounds plus a margin, stretched to the canvas's
-// current shape so it fills the space. Small topologies are not blown up past 1.6x.
-function fitBox(x0,y0,x1,y1){
- const c=$('.me-canvas'),cw=Math.max(c.clientWidth,1),ch=Math.max(c.clientHeight,1),pad=40;
- let w=x1-x0+pad*2,h=y1-y0+pad*2;
- w=Math.max(w,520,cw/1.6);h=Math.max(h,320,ch/1.6);
- if(w/h<cw/ch)w=h*cw/ch;else h=w*ch/cw;
- const cx=(x0+x1)/2,cy=(y0+y1)/2;
- return[cx-w/2,cy-h/2,w,h];}
-function drawTopo(){
- const svg=$('#svg');
- if(!topo){
-  const[ex,ey,ew,eh]=fitBox(0,0,1000,600);svg.setAttribute('viewBox',`${ex} ${ey} ${ew} ${eh}`);
-  svg.innerHTML=`<text x="500" y="286" text-anchor="middle" fill="#8B8F9A" font-size="20" font-weight="700">Your canvas is empty</text><text x="500" y="318" text-anchor="middle" fill="#94A3B8" font-size="13">Open MiniEdit, draw a topology, save it, then Import latest .mn.</text>`;
-  $('#mecount').textContent='';return}
- const P={},all=[...topo.switches.map(n=>({kind:'Switch',...n})),...topo.hosts.map(n=>({kind:'Host',...n})),...(topo.controllers||[])];
- all.forEach(n=>P[n.id]=mePos(n));
- // Zoom to the nodes (including their icon boxes) and fill the canvas, whatever its size
- let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
- all.forEach(n=>{const[x,y]=P[n.id],[bw,bh]=nodeBox(n.kind||'Switch',n.id);
-  x0=Math.min(x0,x-bw/2);y0=Math.min(y0,y-bh/2);x1=Math.max(x1,x+bw/2);y1=Math.max(y1,y+bh/2)});
- if(!all.length){x0=y0=0;x1=1000;y1=600}
- const[VX,VY,VW,VH]=fitBox(x0,y0,x1,y1);
- svg.setAttribute('viewBox',`${VX} ${VY} ${VW} ${VH}`);
- const live=new Map((st.links||[]).map(l=>[key(l.a,l.b),l])),running=!!(pr.mininet&&pr.mininet.running);
- const p=(st.paths||[]).find(x=>x.src===$('#src').value&&x.dst===$('#dst').value),on=new Set();
- if(p)for(let i=0;i<p.path.length-1;i++)on.add(key(p.path[i],p.path[i+1]));
- let h='<defs><pattern id="gmin" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#0D0D12"/></pattern>'
-  +'<pattern id="gmaj" width="120" height="120" patternUnits="userSpaceOnUse"><rect width="120" height="120" fill="url(#gmin)"/><path d="M120 0H0V120" fill="none" stroke="#18181F"/></pattern></defs>'
-  +`<rect x="${VX}" y="${VY}" width="${VW}" height="${VH}" fill="url(#gmaj)"/>`,lights='',labels='';
- for(const l of topo.control_links||[]){if(!P[l.a]||!P[l.b])continue;const[x1,y1]=P[l.a],[x2,y2]=P[l.b];
-  h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#F97316" stroke-width="3" stroke-dasharray="6 4"/>`}
- for(const l of topo.links){if(!P[l.a]||!P[l.b])continue;
-  const k=key(l.a,l.b),sw=l.a[0]==='s'&&l.b[0]==='s',lv=live.get(k),[x1,y1]=P[l.a],[x2,y2]=P[l.b],a=lv||l,hot=on.has(k),picked=sel===k;
-  h+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${hot?'#3B82F6':picked?'#F59E0B':'#8E96A6'}" stroke-width="${hot||picked?5:3}" stroke-linecap="round"/>`
-   +`<line data-k="${k}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="transparent" stroke-width="16" style="cursor:${sw?'pointer':'default'}"/>`;
-  // Link lights sit min(52, len/3) from each end, as in MiniEdit's placeLinkLights
-  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,d=Math.min(52,len/3),ux=dx/len,uy=dy/len;
-  const col=!running?'#6B7280':(sw&&!lv?'#EF4444':'#22C55E');
-  for(const[px,py]of[[x1+ux*d,y1+uy*d],[x2-ux*d,y2-uy*d]])lights+=`<circle cx="${px}" cy="${py}" r="5" fill="${col}" stroke="#000" stroke-width="2" pointer-events="none"/>`;
-  if(sw){const t=`${a.bw}M ${a.delay}ms`,mx=(x1+x2)/2,my=(y1+y2)/2,w=t.length*6.6+10;
-   labels+=`<g pointer-events="none"><rect x="${mx-w/2}" y="${my-19}" width="${w}" height="16" rx="3" fill="#0C0C10" stroke="#26262E"/><text x="${mx}" y="${my-7}" text-anchor="middle" fill="#8B8F9A" font-size="11">${esc(t)}</text></g>`}}
- h+=lights;
- for(const n of all){const[x,y]=P[n.id],[bw,bh]=nodeBox(n.kind,n.id),[iw,ih]=ISZ[n.kind]||[40,30];
-  const ok=n.kind!=='Host'&&n.kind!=='Controller'&&(st.switches||[]).includes(n.id),inPath=!!(p&&p.path.includes(n.id));
-  const ring=inPath?'#3B82F6':ok?'#16A34A':'#26262E',fill=inPath?'#10244A':'#0C0C10',top=y-bh/2;
-  h+=`<g><title>${esc(n.id)}</title><rect x="${x-bw/2+1}" y="${top+1}" width="${bw-2}" height="${bh-2}" fill="${fill}" stroke="${ring}" stroke-width="2"/>`
-   +(ICONS[n.kind]?`<image href="${ICONS[n.kind]}" x="${x-iw/2}" y="${top+5}" width="${iw}" height="${ih}"/>`
-     :`<rect x="${x-iw/2}" y="${top+5}" width="${iw}" height="${ih}" rx="4" fill="#1A1A21" stroke="#8E96A6"/>`)
-   +`<text x="${x}" y="${top+5+ih+15}" text-anchor="middle" fill="#E6E8EC" font-size="12" font-weight="700">${esc(n.id)}</text></g>`}
- svg.innerHTML=h+labels;
- const nl=topo.links.length,ns=topo.switches.length,nh=topo.hosts.length,nc=(topo.controllers||[]).length;
- $('#mecount').textContent=`${ns} switch${ns===1?'':'es'} · ${nh} host${nh===1?'':'s'}${nc?` · ${nc} controller${nc===1?'':'s'}`:''} · ${nl} link${nl===1?'':'s'}`;
- $('#meinfo').textContent=sel?'Link '+sel.replace('|',' ↔ '):'';$('#meinfo').hidden=!sel;
- const pill=$('#mepill');pill.textContent=running?'● Network running':'● Network stopped';pill.className='me-pill'+(running?' run':'');
- svg.querySelectorAll('line[data-k]').forEach(e=>e.onclick=()=>{const [a,b]=e.dataset.k.split('|');if(a[0]!=='s'||b[0]!=='s')return;
-  sel=e.dataset.k;const l=live.get(sel)||topo.links.find(x=>key(x.a,x.b)===sel);
-  $('#edit').hidden=false;$('#etitle').textContent=`Link ${a}-${b}`;$('#ebw').value=l.bw;$('#edl').value=l.delay;drawTopo()})}
+const S = {topo: null, ctl: null, procs: null, log: [], flows: {}, src: '', dst: '', link: null, sw: '',
+           mode: 'view', draft: null, tool: 'move', linkFrom: null, tab: 'paths', out: '',
+           list: [], hist: [], mn: null, pa: null, trace: null, preview: null, help: {}, steps: null, stepsKey: ''};
+// Light up a path on the map. Clicking the same one again (or Clear) goes back to the installed path.
+const samePath = (a, b) => !!a && !!b && a.join() === b.join();
+function showPath(path, label, src, dst) {
+  if (!path || path.length < 2) return;
+  if (S.preview && samePath(S.preview.path, path) && S.preview.label === label) { S.preview = null; return render(); }
+  if (src && dst) { S.src = src; S.dst = dst; }
+  S.preview = {path, label}; render();
+}
+const SHOW = [];   // paths behind the clickable items currently on screen (data-show="index")
+const showAttr = (path, label, src, dst) => path && path.length > 1 ? `data-show="${SHOW.push({path, label, src, dst}) - 1}" title="Click to light this path up on the map"` : '';
 
-// ---------- Save / don't save a freshly imported topology ----------
-function drawSave(){
- const bar=$('#savebar');if(!topo||!topo.unsaved){bar.hidden=true;return}
- if(bar.hidden){$('#savename').value=topo.name;bar.hidden=false}
- const n=$('#savename').value.trim(),prot=PROTECTED.includes(n),clash=!prot&&topo.exists&&n===topo.name;
- $('#savemsg').innerHTML=`New topology <b>${esc(topo.name)}</b> is imported and loaded. Save it to the dashboard's saved list?`
-  +` It will be saved as <span class="mono">topologies/${esc(n||'…')}.json</span>.`
-  +(prot?` <b>"${esc(n)}" is built in and can't be replaced</b>: type a different name.`
-   :clash?' <b>A saved topology with this name already exists</b>: saving replaces it (the old one goes to History), or type a different name.':'');
- $('#saveyes').disabled=prot||!n;
- $('#saveyes').textContent=clash?'Replace saved copy':'Save to dashboard';}
-async function loadSaved(){const l=await j('/api/topologies');let v=$('#tsel').value;
- if(!v){const t=await j('/api/topology');if(t&&!t.unsaved)v=t.name}
- $('#tsel').innerHTML=l.map(n=>`<option ${n===v?'selected':''}>${esc(n)}</option>`).join('')}
+async function api(path, body) {
+  if (MOCK) return mockApi(path, body);
+  try {
+    const r = await fetch('/api/' + path, body === undefined ? {} :
+      {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    return await r.json();
+  } catch (e) { return {offline: true, error: 'The dashboard server is not answering.'}; }
+}
+// Show the result of an action under the panel it belongs to.
+function fb(id, r, wait) {
+  const el = $(id);
+  if (wait) { el.className = 'fb wait'; el.textContent = wait; return; }
+  if (!r) { el.textContent = ''; return; }
+  const bad = r.error || r.ok === false || r.offline;
+  el.className = 'fb ' + (bad ? 'bad' : 'ok');
+  el.textContent = r.error || r.note || (bad ? 'That did not work.' : 'Done.');
+}
+const online = () => !!(S.ctl && !S.ctl.offline);
+const up = n => !!(S.procs && S.procs[n] && S.procs[n].running);
 
-// Which buttons can work right now, and why not
-const ctlUp=()=>!!(pr.controller&&pr.controller.running);
-const netUp=()=>!!(pr.mininet&&pr.mininet.running);
-const lastFb={};
-function need(id,reason){const e=$('#fb-'+id);
- if(e.classList.contains('wait'))return;
- if(reason){if(!e.textContent||e.classList.contains('need')||Date.now()-(lastFb[id]||0)>12000){e.textContent=reason;e.className='fb need'}}
- else if(e.classList.contains('need')){e.textContent='';e.className='fb'}}
-function gate(){
- const c=ctlUp(),n=netUp(),hosts=topo?topo.hosts.length:0;
- const sc=$('#s-controller'),sm=$('#s-mininet');
- const lc=!!(pr.controller&&pr.controller.leftover),ln=!!(pr.mininet&&pr.mininet.leftover);
- sc.textContent=c?(pr.controller.stale?'running old topology':`running · ${(st.switches||[]).length} switches seen`):lc?'left over from an earlier session':'stopped';
- sc.className=c?(pr.controller.stale?'old':'run'):lc?'old':'';
- sm.textContent=n?(pr.mininet.stale?'running old topology':'running'):ln?'left over from an earlier session':'stopped';
- sm.className=n?(pr.mininet.stale?'old':'run'):ln?'old':'';
- const set=(sel,dis,why)=>{const b=$(sel);if(b.textContent.endsWith('...'))return;b.disabled=dis;b.title=dis?why:''};
- set('[data-a="controller/start"]',c,'Already running');set('[data-a="controller/stop"]',!c&&!lc,'Not running');
- set('[data-a="mininet/start"]',n||!topo,n?'Already running':'Load a topology first');set('[data-a="mininet/stop"]',!n&&!ln,'Not running');
- $('#stale').hidden=!((pr.controller&&pr.controller.stale)||(pr.mininet&&pr.mininet.stale));
- need('proc',(lc&&!c)||(ln&&!n)?'A controller or Mininet from an earlier dashboard session is still running. Start replaces it, or Stop removes it.':!topo?'Load a topology first (Topology panel).':!c&&!n?'Nothing running yet. Start the controller first.':!n?'Controller is up. Now start Mininet.':!c?'Mininet is up but the controller is not, so hosts cannot talk. Start the controller.':'');
- need('metric',c?'':'Start the controller to switch metrics.');
- const why=!c||!n?'Start the controller and Mininet first.':hosts<2?'This topology has fewer than 2 hosts, so there is nothing to ping. Add hosts (h1, h2...) in MiniEdit.':'';
- for(const id of['#ping','#iperf','#test'])set(id,!!why,why);
- $('#src').disabled=$('#dst').disabled=hosts<2;
- need('traffic',why||($('#src').value===$('#dst').value?'Pick two different hosts.':''));
- const lw=!c||!n?'Start the controller and Mininet to change links.':'';
- for(const id of['#eapply','#edown','#eup'])set(id,!!lw,lw);
- need('edit',lw);}
-function drawTab(){
- $('#tabs').innerHTML=['Paths','Flow tables','Convergence log','Test output','Process logs'].map(t=>`<button data-t="${t}" class="${t===tab?'on':''}">${t}</button>`).join('');
- const b=$('#tabbody');
- if(tab==='Paths')b.innerHTML='<table><tr><th>Pair</th><th>Path</th><th>Cost</th></tr>'+((st.paths||[]).map(p=>`<tr><td>${p.src}-${p.dst}</td><td class="mono">${p.path.join(' > ')}</td><td>${p.cost}</td></tr>`).join('')||'<tr><td colspan=3>No paths yet. Ping between hosts to install flows.</td></tr>')+'</table>';
- else if(tab==='Flow tables')b.innerHTML=Object.keys(extra||{}).sort().map(s=>`<b>${s}</b><table>`+extra[s].map(r=>`<tr><td class="mono">${r.src} > ${r.dst}</td><td>out ${r.out}</td><td>${r.pkts} pkts</td></tr>`).join('')+'</table>').join('')||'No flows.';
- else if(tab==='Convergence log')b.innerHTML='<table><tr><th>Time</th><th>Event</th><th>Metric</th><th>ms</th><th>Cost</th><th>Detail</th></tr>'+(Array.isArray(extra)?extra.slice(-40).reverse().map(e=>`<tr><td class="mono">${e.ts.slice(11)}</td><td>${e.event}</td><td>${e.metric}</td><td>${e.conv_ms}</td><td>${e.total_cost}</td><td class="mono">${e.detail}</td></tr>`).join(''):'')+'</table>';
- else if(tab==='Test output')b.innerHTML='<pre>'+esc(window.testOut||'Run the test suite or iperf3 first.')+'</pre>';
- else if(tab==='Process logs')b.innerHTML=['controller','mininet','miniedit'].map(n=>`<b>${n}</b><pre>${(pr[n]&&pr[n].log||'').replace(/</g,'&lt;')}</pre>`).join('');}
-document.addEventListener('click',async e=>{const t=e.target;
- if(t.dataset.a){const[w,a]=t.dataset.a.split('/'),name=w==='controller'?'controller':'Mininet';
-  await busy(t,a==='start'?'Starting...':'Stopping...','proc',()=>post('/api/'+t.dataset.a));return}
- if(t.dataset.m){const m=t.dataset.m;
-  await busy(t,'Switching...','metric',async()=>{const r=await post('/api/ctl/metric',{metric:m});
-   if(r.offline)return{ok:false,error:'The controller is not running. Start it under Processes first.'};
-   if(r.error)return r;
-   const s=await j('/api/ctl/state'),p=(s.paths||[]).find(x=>x.src===$('#src').value&&x.dst===$('#dst').value);
-   return{ok:true,note:`Now routing by ${m}.`+(p?` ${p.src} → ${p.dst} now goes ${p.path.join(' > ')} (cost ${p.cost}).`:' Ping two hosts to see the path it picks.')}});return}
- if(t.dataset.t){tab=t.dataset.t;drawTab();if(tab!=='Test output')poll();return}
- poll();});
-$('#me').onclick=async()=>say(await post('/api/miniedit/launch'));
-const doImport=async path=>{$('#msg').textContent='Importing...';const r=await post('/api/import_mn',path?{path}:{});say(r);if(r.ok){$('#savebar').hidden=true;sel=null}poll()};
-$('#imp').onclick=()=>doImport();
-$('#mnimp').onclick=()=>doImport($('#mnsel').value);
-let delArmed=null;
-$('#tsel').onchange=()=>{$('#tdel').disabled=PROTECTED.includes($('#tsel').value);delArmed=null;$('#tdel').textContent='Delete';$('#tdel').className=''};
-$('#tdel').onclick=async()=>{const n=$('#tsel').value,b=$('#tdel');
- if(delArmed!==n){delArmed=n;b.textContent='Confirm delete';b.className='danger';
-  setTimeout(()=>{if(delArmed===n){delArmed=null;b.textContent='Delete';b.className=''}},4000);return}
- delArmed=null;b.textContent='Delete';b.className='';say(await post('/api/topology/delete',{name:n}));await loadSaved();poll()};
-$('#saveyes').onclick=async()=>{const name=$('#savename').value.trim();
- const r=await post('/api/topology/save',{name,overwrite:!!(topo&&topo.exists&&name===topo.name)});
- if(r.exists){say(r);return}
- say(r);await loadSaved();if(r.ok){$('#tsel').value=name;$('#tsel').onchange()}poll()};
-$('#saveno').onclick=async()=>{say(await post('/api/topology/discard'));poll()};
-$('#savename').oninput=drawSave;
-const restore=async id=>{const r=await post('/api/history/restore',{id});say(r);if(r.ok){$('#savebar').hidden=true;sel=null}await loadSaved();poll()};
-$('#hback').onclick=()=>hist.length&&restore(hist[0].id);
-$('#hrest').onclick=()=>$('#hsel').value&&restore($('#hsel').value);
-$('#savename').onkeydown=e=>{if(e.key==='Enter')$('#saveyes').click()};
-$('#tuse').onclick=async()=>{say(await post('/api/topology/use',{name:$('#tsel').value}));sel=null;poll()};
-// ---------- Left-panel actions: busy state + result shown right under the buttons ----------
-const fb=(id,r)=>{lastFb[id]=Date.now();const e=$('#fb-'+id);e.textContent=r.error||r.note||(r.ok===false?'Failed':'Done');e.className='fb '+(r.error||r.ok===false?'bad':'ok');say(r)};
-const busy=async(btn,label,id,fn)=>{const old=btn.textContent;btn.disabled=true;btn.textContent=label;
- const e=$('#fb-'+id);e.className='fb wait';e.textContent=label;
- try{const r=await fn();fb(id,r);return r}catch(err){fb(id,{error:'No answer from the dashboard server. Is it still running?'})}
- finally{btn.textContent=old;btn.disabled=false;await poll()}};
-$('#ping').onclick=()=>busy($('#ping'),'Pinging...','traffic',()=>post('/api/net',{op:'ping',src:$('#src').value,dst:$('#dst').value}));
-$('#iperf').onclick=()=>busy($('#iperf'),'Running iperf3 (3 s)...','traffic',async()=>{const r=await post('/api/net',{op:'iperf3',src:$('#src').value,dst:$('#dst').value});if(r.out)window.testOut=r.out;return r});
-$('#test').onclick=()=>busy($('#test'),'Running tests (up to a minute)...','traffic',async()=>{const r=await post('/api/test');window.testOut=r.out||'';tab='Test output';
- const n=(r.out||'').match(/\[PASS\]/g),f=(r.out||'').match(/\[FAIL\]/g);
- return r.ok?{ok:true,note:`All ${n?n.length:''} checks passed. Details in the Test output tab.`}:{ok:false,error:`${f?f.length:'Some'} check(s) failed${n?`, ${n.length} passed`:''}. See the Test output tab.`}});
-const linkCall=(btn,label,body)=>{const[a,b]=sel.split('|');return busy(btn,label,'edit',()=>post('/api/link',Object.assign({a,b},body)))};
-$('#eapply').onclick=()=>{const bw=+$('#ebw').value,d=+$('#edl').value;
- if(!(bw>0)||!(d>=0)){fb('edit',{error:'Enter a bandwidth above 0 Mbps and a delay of 0 ms or more.'});return}
- linkCall($('#eapply'),'Applying...',{bw,delay:d})};
-$('#edown').onclick=()=>linkCall($('#edown'),'Taking down...',{up:false});
-$('#eup').onclick=()=>linkCall($('#eup'),'Bringing up...',{up:true});
-$('#eclose').onclick=()=>{$('#edit').hidden=true;sel=null;drawTopo()};
-$('#restart').onclick=()=>busy($('#restart'),'Restarting...','proc',()=>post('/api/restart'));
-$('#src').onchange=$('#dst').onchange=drawTopo;
-loadSaved();drawTools();
-j('/api/miniedit/icons').then(i=>{ICONS=i||{};drawTools();drawTopo()}).catch(()=>{});
-let fitQueued=false;
-if(window.ResizeObserver)new ResizeObserver(()=>{if(fitQueued)return;fitQueued=true;
- requestAnimationFrame(()=>{fitQueued=false;drawTopo()})}).observe($('.me-canvas'));
-else window.addEventListener('resize',()=>drawTopo());
-poll();setInterval(poll,2500);
-</script></body></html>
+/* ---------------- polling: every 2 s ask the server what changed ---------------- */
+async function poll() {
+  const [procs, ctl] = await Promise.all([api('procs'), api('ctl/state')]);
+  S.procs = procs && !procs.offline ? procs : null;
+  const ms = S.procs && S.procs.miniedit_sync;   // a save in MiniEdit was imported automatically: say what happened
+  if (ms && ms.id !== S.mnSync) { if (S.mnSync !== undefined && ms.note) fb('fb-map', {note: ms.note}); S.mnSync = ms.id; }
+  S.ctl = ctl;
+  if (S.mode === 'view') { const t = await api('topology'); if (t && !t.offline) S.topo = t; }
+  if (online()) {
+    const log = await api('ctl/log'); if (Array.isArray(log)) S.log = log;
+    if (S.tab === 'flows') { const f = await api('ctl/flows'); if (f && !f.offline) S.flows = f; }
+    if (S.tab === 'delays') { const d = await api('ctl/delays'); if (d && !d.offline && d.links) S.delays = d; }
+    if (ctl.lb && ctl.lb.enabled && S.src && S.dst && S.src !== S.dst) {
+      const v = await api(`ctl/lb?src=${encodeURIComponent(S.src)}&dst=${encodeURIComponent(S.dst)}`);
+      const keep = S.lb && S.lb.test && S.lb.src === S.src && S.lb.dst === S.dst ? S.lb.test : null;   // the last load test's counts stay on show
+      S.lb = v && v.paths ? v : null;
+      if (S.lb && keep) { S.lb.test = keep; S.lb.paths.forEach((p, i) => keep[i] && samePath(keep[i].path, p.path) && Object.assign(p, {test_flows: keep[i].test_flows, test_bytes: keep[i].test_bytes})); }
+    } else S.lb = null;
+  }
+  await loadSteps();
+  render();
+}
+
+/* ---------------- shortest path in the browser (prediction only; the controller does the real one) ---------------- */
+function linkCost(l, metric) { return metric === 'hop' ? 1 : metric === 'capacity' ? REF_BW / l.bw : Math.max(l.delay, 0.001); }
+function usableLinks() {            // switch links of the loaded topology that the controller currently sees as up
+  const t = S.topo; if (!t) return [];
+  const seen = online() ? new Set(S.ctl.links.map(l => key(l.a, l.b))) : null;
+  return t.links.filter(isSS).filter(l => !seen || seen.has(key(l.a, l.b))).map(l => {
+    const live = online() && S.ctl.links.find(x => key(x.a, x.b) === key(l.a, l.b));
+    return live ? {a: l.a, b: l.b, bw: live.bw, delay: live.delay} : l;   // live values win after a link change
+  });
+}
+function dijkstra(links, metric, from, to) {
+  const adj = {};
+  for (const l of links) { const c = linkCost(l, metric); (adj[l.a] = adj[l.a] || []).push([l.b, c]); (adj[l.b] = adj[l.b] || []).push([l.a, c]); }
+  const dist = {[from]: 0}, prev = {}, done = new Set();
+  for (;;) {
+    let u = null;
+    for (const n in dist) if (!done.has(n) && (u === null || dist[n] < dist[u])) u = n;   // closest unvisited switch
+    if (u === null || u === to) break;
+    done.add(u);
+    for (const [v, c] of (adj[u] || []).sort()) if (dist[u] + c < (dist[v] ?? Infinity) - 1e-9) { dist[v] = dist[u] + c; prev[v] = u; }
+  }
+  if (!(to in dist)) return null;
+  const path = [to]; while (path[0] !== from) path.unshift(prev[path[0]]);
+  return {path, cost: dist[to]};
+}
+// Floyd-Warshall: cheapest cost between EVERY pair of switches in one run.
+// dist[a][b] starts as the direct link cost (or Infinity), then each switch k is tried as a stop-over:
+// if going a -> k -> b is cheaper than the best known a -> b, keep it. next[a][b] remembers the first step.
+function floydWarshall(switches, links, metric) {
+  const dist = {}, next = {};
+  for (const a of switches) {
+    dist[a] = {}; next[a] = {};
+    for (const b of switches) { dist[a][b] = a === b ? 0 : Infinity; next[a][b] = null; }
+  }
+  for (const l of links) {
+    const c = linkCost(l, metric);
+    if (!(l.a in dist) || !(l.b in dist)) continue;
+    if (c < dist[l.a][l.b]) { dist[l.a][l.b] = dist[l.b][l.a] = c; next[l.a][l.b] = l.b; next[l.b][l.a] = l.a; }
+  }
+  for (const k of switches)
+    for (const a of switches)
+      for (const b of switches)
+        if (dist[a][k] + dist[k][b] < dist[a][b] - 1e-9) { dist[a][b] = dist[a][k] + dist[k][b]; next[a][b] = next[a][k]; }
+  const path = (a, b) => {                    // follow the "first step" table from a to b
+    if (a !== b && next[a][b] === null) return null;
+    const p = [a]; while (a !== b) { a = next[a][b]; p.push(a); } return p;
+  };
+  return {dist, path};
+}
+const switchOf = h => { const l = S.topo && S.topo.links.find(l => l.a === h || l.b === h); return l ? (l.a === h ? l.b : l.a) : null; };
+// The path the controller installed for the chosen pair (it stores each pair once, so try both directions).
+function installed() {
+  if (!online()) return null;
+  for (const p of S.ctl.paths || []) {
+    if (p.src === S.src && p.dst === S.dst) return p;
+    if (p.src === S.dst && p.dst === S.src) return {src: S.src, dst: S.dst, path: p.path.slice().reverse(), cost: p.cost};
+  }
+  return null;
+}
+
+/* ---------------- drawing ---------------- */
+const X = n => 70 + n.x * 860, Y = n => 60 + n.y * 440;
+function nodesOf(t) { const m = {}; for (const n of [...t.switches, ...t.hosts]) m[n.id] = n; return m; }
+
+// While load balancing is on: the chosen pair's predominant WRR path (highest weight, so the most flows; on a tie the
+// cheaper, earlier path, which is the installed route) and its secondary path (the next highest weight).
+const WRR2 = '#4DA3FF', WRR2F = '#0A1828';
+// What each load management strategy does, for the Route panel
+const lbLabel = L => ({wrr: 'Weighted round robin', random: 'Random', metric2: 'Second metric aware', second: 'Second shortest path'}[L.mode] || 'Weighted round robin') + (L.mode === 'metric2' ? ` (${L.metric2_used})` : '');
+const LB_HOW = {
+  wrr: () => 'each new flow takes the next path in turn, weighted by 1 / cost, so shorter paths get more flows.',
+  random: L => `each new flow takes a path drawn at random from all ${L.pool || ''} loop-free paths between the two hosts, each equally likely; every load test starts a new random draw.`,
+  metric2: L => `the shortest paths under ${L.metric} plus the shortest path under ${L.metric2_used}, each weighted by 1 / its cost under ${L.metric2_used}, so the ${L.metric2_used}-shortest path gets the most flows (in weighted round robin order) while the ${L.metric}-shortest path stays the installed route.`,
+  second: () => 'every new flow takes the second shortest path, which moves the balanced traffic off the shortest path; the shortest path keeps the pair\'s other traffic.'};
+const carriedBy = p => p.test_flows != null ? p.test_flows : p.flows || 0;
+// the order of the path cards: as listed, except in random mode, where the shortest path comes first and then the
+// most used drawn paths, at most 6 cards in all
+function lbOrder(L) {
+  const idx = L.paths.map((_, i) => i);
+  if (L.mode !== 'random') return idx;
+  return [0, ...idx.slice(1).sort((a, b) => carriedBy(L.paths[b]) - carriedBy(L.paths[a]) || a - b)].slice(0, 6);
+}
+function wrrRoutes() {
+  const L = online() && S.ctl.lb && S.ctl.lb.enabled && S.lb && S.lb.src === S.src && S.lb.dst === S.dst ? S.lb : null;
+  if (!L || !L.paths || L.paths.length < 2) return null;
+  const ps = L.paths.map((p, i) => ({...p, i})), total = L.paths.reduce((a, p) => a + p.weight, 0);
+  // Second shortest path mode: the primary path is the shortest one (the installed route, which keeps the pair's other
+  // traffic) and the secondary path is the second shortest, which every balanced flow takes.
+  if (L.mode === 'second') return {main: ps[0], second: ps[1], total, mode: 'second'};
+  // Random: the shortest path stays primary; the secondary path is the random path that carried the most flows
+  if (L.mode === 'random') {
+    const other = ps.slice(1).sort((a, b) => carriedBy(b) - carriedBy(a) || a.i - b.i)[0];
+    return {main: ps[0], second: other || null, total, mode: 'random'};
+  }
+  // Second metric aware: the shortest path stays the primary path, and the secondary path is the metric-aware one,
+  // the shortest path under the second metric (the controller marks it; if it is the primary path too, the second
+  // metric's next best path)
+  if (L.mode === 'metric2') {
+    const aware = ps.find(p => p.aware) || ps.slice(1).sort((a, b) => a.cost2 - b.cost2 || a.i - b.i)[0];
+    return {main: ps[0], second: aware, total, mode: 'metric2'};
+  }
+  const carried = p => p.test_flows != null ? p.test_flows : p.flows || 0;
+  const order = ps.sort((a, b) => b.weight - a.weight || carried(b) - carried(a) || a.i - b.i);
+  return {main: order[0], second: order[1], total, mode: L.mode};
+}
+function renderMap() {
+  const edit = S.mode === 'edit', t = edit ? S.draft : S.topo, svg = $('map');
+  if (!t) { svg.dataset.drawn = ''; svg.innerHTML = '<text x="500" y="280" text-anchor="middle" fill="#9A968A">No topology loaded.</text>'; return; }
+  // The lit-up path: one the user clicked (orange), otherwise the installed path for the chosen pair (green)
+  const pv = edit ? null : S.preview, HC = pv ? '#FF9F1C' : '#C8F53C', HF = pv ? '#2A1A05' : '#1E2A08';
+  // With load balancing on (and no clicked path), the predominant WRR path is green and the secondary one blue
+  const wrr = edit || pv ? null : wrrRoutes(), sec = wrr && wrr.second ? wrr.second.path : null;
+  const N = nodesOf(t), metric = online() ? S.ctl.metric : 'hop', ip = edit ? null : pv || (wrr ? {path: wrr.main.path} : installed());
+  const onPath = new Set(); if (ip) for (let i = 0; i + 1 < ip.path.length; i++) onPath.add(key(ip.path[i], ip.path[i + 1]));
+  const onSec = new Set(); if (sec) for (let i = 0; i + 1 < sec.length; i++) onSec.add(key(sec[i], sec[i + 1]));
+  const seen = !edit && online() ? new Set(S.ctl.links.map(l => key(l.a, l.b))) : null;
+  let lines = '', flows = '', labels = '', nodes = '';
+  t.links.forEach((l, i) => {
+    const a = N[l.a], b = N[l.b]; if (!a || !b) return;
+    const k = key(l.a, l.b), hit = onPath.has(k), hitS = onSec.has(k), ss = isSS(l), picked = S.link && key(S.link.a, S.link.b) === k;
+    const down = ss && seen && !seen.has(k) && up('mininet');
+    const col = hit ? HC : hitS ? WRR2 : down ? 'var(--bad)' : picked ? 'var(--pick)' : ss ? '#6B685E' : '#3F3D37';
+    const pos = `x1="${X(a)}" y1="${Y(a)}" x2="${X(b)}" y2="${Y(b)}"`;
+    const fl = !edit && S.flash && S.flash.keys.has(k) && Date.now() < S.flash.until ? S.flash : null;
+    const FC = fl ? {down: '#FF5A3C', up: '#C8F53C', change: '#FF9F1C'}[fl.kind] : '';
+    if (fl) lines += `<line ${pos} stroke="${FC}" stroke-width="16" stroke-linecap="round" class="flash"/>`;
+    if (hit && hitS) {   // a link both WRR paths share: two lines side by side, green and blue
+      const len = Math.hypot(X(b) - X(a), Y(b) - Y(a)) || 1, ox = -(Y(b) - Y(a)) / len * 3.5, oy = (X(b) - X(a)) / len * 3.5;
+      for (const [c, f] of [[WRR2, -1], [HC, 1]])
+        lines += `<line x1="${X(a) + f * ox}" y1="${Y(a) + f * oy}" x2="${X(b) + f * ox}" y2="${Y(b) + f * oy}" stroke="${c}" stroke-width="4" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${c})"/>`;
+    } else {
+      const lit = hit || hitS, LC = hit ? HC : WRR2;
+      lines += `<line ${pos} stroke="${col}" stroke-width="${lit ? 4.5 : picked ? 3 : 1.4}" stroke-linecap="round" ${pv && !hit ? 'stroke-opacity="0.35"' : ''} ${lit ? `style="filter:drop-shadow(0 0 7px ${LC})"` : ''} ${(down || !ss) && !lit ? 'stroke-dasharray="4 5"' : ''}/>`;
+    }
+    if (ss) {
+      // Always the values the network is using now: the controller's live ones when it is running
+      const live = !edit && online() && S.ctl.links.find(x => key(x.a, x.b) === k), v = live || l;
+      const text = down ? 'DOWN' : `${num(v.bw)}M ${num(v.delay)}ms`, mx = (X(a) + X(b)) / 2, my = (Y(a) + Y(b)) / 2;
+      labels += `<text x="${mx}" y="${my + 4}" text-anchor="middle" font-size="13" font-family="IBM Plex Mono,monospace" font-weight="${fl || down ? 600 : 400}" fill="${fl ? FC : hit ? HC : hitS ? WRR2 : down ? '#FF5A3C' : '#9A968A'}" paint-order="stroke" stroke="#0E0E0D" stroke-width="6">${esc(text)}</text>`;
+      if (fl) labels += `<text x="${mx}" y="${my - 14}" text-anchor="middle" font-size="11.5" font-family="IBM Plex Mono,monospace" font-weight="600" letter-spacing="1" fill="${FC}" paint-order="stroke" stroke="#0E0E0D" stroke-width="6">${{down: '✕ TAKEN DOWN', up: '✓ BACK UP', change: '✓ UPDATED'}[fl.kind]}</text>`;
+    }
+    lines += `<line ${pos} stroke="transparent" stroke-width="18" data-link="${i}" style="cursor:pointer"><title>${esc(l.a)} to ${esc(l.b)}</title></line>`;
+  });
+  const found = !edit && online() ? new Set([...S.ctl.switches, ...S.ctl.hosts.map(h => h.id)]) : null;
+  for (const n of [...t.hosts, ...t.switches]) {
+    const sw = n.id[0] === 's', x = X(n), y = Y(n), hit = ip && ip.path.includes(n.id), hitS = !hit && sec && sec.includes(n.id);
+    const picked = (sw && S.sw === n.id && !edit) || S.linkFrom === n.id;
+    const dim = found && !found.has(n.id) ? 0.45 : pv && !hit ? 0.4 : 1;
+    const fill = hit ? HF : hitS ? WRR2F : '#121210', edge = picked ? '#FF9F1C' : hit ? HC : hitS ? WRR2 : '#6B685E', width = picked || hit || hitS ? 2.5 : 1.25;
+    const shape = sw
+      ? (hit || hitS ? `<circle class="ring" cx="${x}" cy="${y}" r="30" fill="none" stroke="${hit ? HC : WRR2}" stroke-width="1.5"/>` : '') +
+        `<circle cx="${x}" cy="${y}" r="24" fill="${fill}" stroke="${edge}" stroke-width="${width}"/>`
+      : `<rect x="${x - 22}" y="${y - 13}" width="44" height="26" rx="3" fill="${fill}" stroke="${edge}" stroke-width="${width}"/>`;
+    nodes += `<g data-node="${esc(n.id)}" tabindex="0" role="button" aria-label="${sw ? 'Switch' : 'Host'} ${esc(n.id)}" opacity="${dim}" style="cursor:${edit ? 'grab' : sw ? 'pointer' : 'default'}">${shape}
+      <text x="${x}" y="${y + 5}" text-anchor="middle" font-size="${sw ? 14 : 12.5}" font-family="IBM Plex Mono,monospace" font-weight="500" fill="#F2EFE6" pointer-events="none">${esc(n.id)}</text></g>`;
+  }
+  // moving packets; with WRR the secondary path gets fewer, in proportion to its weight
+  const dots = (path, n, c) => {
+    const pts = path.map(id => N[id]).filter(Boolean), d = 'M' + pts.map(n => X(n) + ' ' + Y(n)).join(' L');
+    const dur = (pts.length - 1) * 0.6;
+    for (let i = 0; i < n; i++)
+      flows += `<circle class="pkt" r="4.5" fill="#F2EFE6" style="filter:drop-shadow(0 0 6px ${c})"><animateMotion dur="${dur}s" begin="${-i * dur / n}s" repeatCount="indefinite" path="${d}"/></circle>`;
+  };
+  // the path with the larger weight gets 3 dots, the other proportionally fewer (second shortest path mode: 3 each)
+  const mw = wrr && wrr.second ? Math.max(wrr.main.weight, wrr.second.weight) || 1 : 1;
+  const nd = w => wrr && wrr.mode !== 'second' ? Math.max(1, Math.round(3 * w / mw)) : 3;
+  if (ip) dots(ip.path, wrr ? nd(wrr.main.weight) : 3, HC);
+  if (sec) dots(sec, nd(wrr.second.weight), WRR2);
+  const html = lines + labels + nodes + flows;
+  if (svg.dataset.drawn === html) return;       // nothing changed: leave the picture alone so the animation keeps running smoothly
+  svg.dataset.drawn = html;
+  svg.innerHTML = html;
+}
+
+function render() {
+  const t = S.topo, on = online(), both = up('controller') && up('mininet');
+  SHOW.length = 0;
+  if (S.preview && (!t || S.preview.path.some(id => !nodesOf(t)[id]))) S.preview = null;   // topology changed under it
+  $('hl-bar').hidden = !S.preview || S.mode === 'edit';
+  if (S.preview) { $('hl-label').textContent = 'Showing ' + S.preview.label + ':'; $('hl-path').textContent = S.preview.path.join(' → '); }
+  // processes
+  for (const n of ['controller', 'mininet']) { $('dot-' + n).className = 'dot' + (up(n) ? ' up' : ''); $('btn-' + n).textContent = up(n) ? 'Stop' : 'Start'; }
+  $('stale').hidden = !(S.procs && (S.procs.controller.stale || S.procs.mininet.stale));
+  $('live').innerHTML = `<span class="dot ${on ? 'up pulse' : ''}"></span><span style="color:${on ? '#C8F53C' : 'var(--mute)'}">${on ? 'Live, controller connected' : 'Controller offline'}</span>`;
+  // metric buttons
+  $('metrics').innerHTML = METRICS.map(([id, label]) => `<button data-metric="${id}" class="${on && S.ctl.metric === id ? 'on' : ''}" aria-pressed="${on && S.ctl.metric === id}" ${on ? '' : 'disabled'}>${label}</button>`).join('');
+  const algo = S.ctl && S.ctl.algorithm || 'dijkstra';
+  $('algos').innerHTML = ALGOS.map(([id, label]) => `<button data-algo="${id}" class="${on && algo === id ? 'on' : ''}" aria-pressed="${on && algo === id}" ${on ? '' : 'disabled'}>${label}</button>`).join('');
+  renderTopoList();
+  // host pickers (keep the user's choice when it still exists)
+  const hosts = t ? t.hosts.map(h => h.id).sort((a, b) => a.slice(1) - b.slice(1)) : [];
+  if (!hosts.includes(S.src)) S.src = hosts[0] || '';
+  if (!hosts.includes(S.dst) || S.dst === S.src) S.dst = hosts.filter(h => h !== S.src).pop() || '';
+  for (const [id, v] of [['src', S.src], ['dst', S.dst]]) {   // rebuild only when the host list changed, so an open dropdown is not closed by the 2 s refresh
+    if ($(id).dataset.hosts !== hosts.join()) { $(id).innerHTML = hosts.map(h => `<option>${esc(h)}</option>`).join(''); $(id).dataset.hosts = hosts.join(); }
+    $(id).value = v;
+  }
+  const ss = t ? t.links.filter(isSS).length : 0;
+  $('t-sw').textContent = on && t ? `${S.ctl.switches.length} / ${t.switches.length}` : '–';
+  $('t-ln').textContent = on && t ? `${S.ctl.links.length} / ${ss}` : '–';
+  $('t-ho').textContent = on && t ? `${S.ctl.hosts.length} / ${t.hosts.length}` : '–';
+  const ip = installed();
+  $('t-cost-label').textContent = `Path cost, ${S.src || '?'} to ${S.dst || '?'}`;
+  $('t-cost').textContent = ip ? num(ip.cost) + (S.ctl.metric === 'delay' ? ' ms' : '') : '–';
+  const last = S.log.filter(e => e.conv_ms !== '' && e.conv_ms != null).pop();
+  $('t-conv').textContent = last ? last.conv_ms + ' ms' : '–';
+  const instAttr = ip ? showAttr(ip.path, `installed path ${S.src} to ${S.dst}`, S.src, S.dst) : '';
+  $('installed').outerHTML = `<div class="pathline" id="installed" ${instAttr}>${esc(ip ? ip.path.join(' → ') : on ? 'No rules yet for this pair. Ping to install the route.' : '–')}</div>`;
+  for (const id of ['btn-ping', 'btn-trace', 'btn-iperf', 'btn-pingall', 'btn-test', 'btn-lbtest']) $(id).disabled = !both;
+  const lbOn = !!(on && S.ctl.lb && S.ctl.lb.enabled);
+  $('btn-lb').disabled = !on; $('btn-lb').className = lbOn ? 'on' : ''; $('btn-lb').setAttribute('aria-pressed', lbOn);
+  $('btn-lb').textContent = 'Load balancing: ' + (lbOn ? 'on' : 'off');
+  const lbc = on && S.ctl.lb || {}, mode = lbc.mode || 'wrr';
+  $('lb-mode').disabled = $('lb-m2').disabled = !on;
+  if (document.activeElement !== $('lb-mode')) $('lb-mode').value = mode;
+  // the second metric is one of the two metrics other than the routing metric, so the choices follow the metric buttons
+  const m2opts = METRICS.filter(([id]) => on && id !== S.ctl.metric);
+  if ($('lb-m2').dataset.opts !== m2opts.map(m => m[0]).join()) {
+    $('lb-m2').innerHTML = m2opts.map(([id, label]) => `<option value="${id}">2nd metric: ${esc(label.toLowerCase())}</option>`).join('');
+    $('lb-m2').dataset.opts = m2opts.map(m => m[0]).join();
+  }
+  if (document.activeElement !== $('lb-m2') && lbc.metric2_used) $('lb-m2').value = lbc.metric2_used;
+  $('lb-m2').hidden = mode !== 'metric2';
+  const LB = lbOn && S.lb && S.lb.src === S.src && S.lb.dst === S.dst ? S.lb : null, tw = LB ? LB.paths.reduce((a, p) => a + p.weight, 0) : 0, WR = wrrRoutes();
+  const rndPaths = LB && LB.mode === 'random';
+  $('lbpaths').innerHTML = !LB ? '' : LB.paths.length < 2 && !(rndPaths && LB.pool > 1)
+    ? `<div class="small mute">${esc(lbLabel(LB))}: the network has only one route from ${esc(S.src)} to ${esc(S.dst)}, so its flows all take the installed path.</div>`
+    : `<div class="small mute"><b style="color:var(--ink)">${esc(lbLabel(LB))}</b> ${rndPaths ? `(${LB.paths.length} of ${LB.pool} paths drawn so far)` : `over the ${LB.paths.length} shortest paths`}: ${LB_HOW[LB.mode] ? LB_HOW[LB.mode](LB) : ''} On the map: ${rndPaths ? '<span class="sw1"></span>primary path (the shortest, the installed route), <span class="sw2"></span>secondary path (the random path that carried the most flows)' : LB.mode === 'second' ? '<span class="sw1"></span>primary path (the shortest, the installed route), <span class="sw2"></span>secondary path (the second shortest, which the balanced flows take)' : LB.mode === 'metric2' ? `<span class="sw1"></span>primary path (the shortest, the installed route), <span class="sw2"></span>secondary path (the metric-aware path: the shortest path by ${esc(LB.metric2_used)})` : '<span class="sw1"></span>predominant path (highest weight, most flows), <span class="sw2"></span>secondary path'}.</div>` +
+      lbOrder(LB).map(i => { const p = LB.paths[i], lbl = `load-balanced path ${i + 1}, ${S.src} to ${S.dst}`, sel = S.preview && S.preview.label === lbl;
+        const role = WR && WR.main.i === i ? 'wrr1' : WR && WR.second && WR.second.i === i ? 'wrr2' : '';
+        return `<div class="pred ${sel ? 'sel' : role}" ${showAttr(p.path, lbl, S.src, S.dst)} role="button" tabindex="0"><span class="row between"><span class="small mute">${role === 'wrr1' ? `<b style="color:var(--acc)">${LB.mode === 'second' || LB.mode === 'metric2' || LB.mode === 'random' ? 'Primary' : 'Predominant'}</b> · ` : role === 'wrr2' ? `<b style="color:var(--wrr2)">${LB.mode === 'metric2' ? 'Secondary, metric aware' : LB.mode === 'random' ? 'Secondary, random' : 'Secondary'}</b> · ` : ''}Path ${i + 1} · cost ${num(p.cost)}${LB.mode === 'metric2' ? ` · ${esc(LB.metric2_used)} cost ${num(p.cost2)}` : ''}${rndPaths ? ` · chance 1 in ${LB.pool}` : ` · weight ${p.weight} of ${tw} (${Math.round(100 * p.share)}%)`} · ${p.flows} active flow${p.flows === 1 ? '' : 's'}${p.test_flows != null ? ` · load test: ${p.test_flows} flows, ${fmtBytes(p.test_bytes)}` : ''}</span><span class="go">${sel ? 'shown on map ✕' : 'show on map'}</span></span><span class="mono">${esc(p.path.join(' → '))}</span></div>`; }).join('') +
+      (rndPaths && LB.paths.length > lbOrder(LB).length ? `<div class="small mute">and ${LB.paths.length - lbOrder(LB).length} more drawn path${LB.paths.length - lbOrder(LB).length === 1 ? '' : 's'} (all are listed in Test output after a load test)</div>` : '');
+  const paRun = !!(S.pa && S.pa.running);
+  if (paRun) $('btn-pingall').disabled = false;
+  $('btn-pingall').textContent = paRun ? 'Stop ping all' : 'Ping all hosts';
+  $('btn-pingall').className = paRun ? 'danger' : '';
+  const links = usableLinks(), a = switchOf(S.src), b = switchOf(S.dst);
+  $('predicted').innerHTML = !a || !b ? '' : METRICS.map(([id, label]) => {
+    const r = dijkstra(links, id, a, b), cur = on && S.ctl.metric === id;
+    const match = cur && ip && r ? (Math.abs(ip.cost - r.cost) < 0.01 ? ' · matches installed cost' : ' · differs from installed cost') : '';
+    const full = r ? [S.src, ...r.path, S.dst] : null, lbl = `${label.toLowerCase()} path ${S.src} to ${S.dst}`;
+    const sel = full && S.preview && S.preview.label === lbl && samePath(S.preview.path, full);
+    return `<div class="pred ${sel ? 'sel' : cur ? 'cur' : ''}" ${full ? showAttr(full, lbl, S.src, S.dst) : ''} ${full ? 'role="button" tabindex="0"' : ''}>` +
+      `<span class="row between"><span class="small mute">${label}${r ? ' · cost ' + num(r.cost) + (id === 'delay' ? ' ms' : '') : ''}${match}</span>${full ? `<span class="go">${sel ? 'shown on map ✕' : 'show on map'}</span>` : ''}</span>` +
+      `<span class="mono">${full ? esc(full.join(' → ')) : 'no route'}</span></div>`;
+  }).join('');
+  const L = S.link, edit = S.mode === 'edit';
+  $('link-title').textContent = L ? `Link ${L.a} to ${L.b}` : 'Link';
+  $('link-empty').hidden = !!L; $('link-form').hidden = !L;
+  $('link-down').hidden = $('link-up').hidden = edit;
+  if (L) {
+    const k = key(L.a, L.b), live = on && S.ctl.links.find(x => key(x.a, x.b) === k), isDown = both && on && !live;
+    $('link-apply').disabled = !edit && !both;
+    $('link-down').disabled = !both || isDown; $('link-up').disabled = !both || !isDown;
+    $('link-status').innerHTML = edit ? '<span class="mute">Editing the draft topology.</span>' : !both ? '<span class="mute">Start the controller and Mininet to change this link live.</span>'
+      : isDown ? '<span style="color:var(--bad);font-weight:600">● Down</span> <span class="mute">· no traffic crosses it; routes go around it.</span>'
+      : `<span style="color:var(--acc);font-weight:600">● Up</span> <span class="mute">· ${num(live.bw)} Mbps · ${num(live.delay)} ms · cost under ${esc(S.ctl.metric)}: ${num(linkCost(live, S.ctl.metric))}</span>`;
+  }
+  const LR = S.linkRes;
+  // Links that are down right now, for the "Bring all links up" button
+  const downNow = both && on && t ? t.links.filter(isSS).filter(l => !S.ctl.links.some(x => key(x.a, x.b) === key(l.a, l.b))) : [];
+  $('links-up-all').disabled = !downNow.length;
+  $('links-up-all').textContent = downNow.length ? `Bring all links up (${downNow.length} down)` : 'Bring all links up';
+  $('links-down-list').textContent = downNow.length ? 'Down now: ' + downNow.map(l => `${l.a}-${l.b}`).join(', ') : both ? 'All links are up.' : '';
+  $('link-changes').innerHTML = !LR || !LR.changes || !LR.changes.length ? '' :
+    `<div class="small mute">Routes that changed (click one to light it up):</div>` + LR.changes.map(c => {
+      const p = c.after, fmt = x => x ? x.join(' → ') : 'no route';
+      return `<div class="pred" ${p ? showAttr(p, `new route ${c.src} to ${c.dst}`, c.src, c.dst) + ' role="button" tabindex="0"' : ''}><span class="small mute">${esc(c.src)} to ${esc(c.dst)} · was ${esc(c.before ? c.before.slice(1, -1).join(' → ') : 'no route')}</span>` +
+        `<span class="mono" style="color:${p ? 'var(--acc)' : 'var(--bad)'}">now ${esc(fmt(p))}</span></div>`;
+    }).join('');
+  $('mode-view').className = edit ? '' : 'on'; $('mode-edit').className = edit ? 'on' : '';
+  $('edit-tools').hidden = !edit;
+  document.querySelectorAll('[data-tool]').forEach(b => b.classList.toggle('on', b.dataset.tool === S.tool));
+  $('map-title').textContent = edit ? 'Topology editor' : on ? 'Discovered topology' : 'Loaded topology';
+  $('map-hint').textContent = edit ? {move: 'Drag a node to move it. Click a link to set its capacity and delay. Labels show Mbps and ms.', switch: 'Click an empty spot to add a switch.',
+    host: 'Click an empty spot to add a host, then use Add link to connect it to one switch.', link: S.linkFrom ? `Now click the node to connect ${S.linkFrom} to.` : 'Click the first node, then the second.',
+    delete: 'Click a node or a link to remove it.'}[S.tool]
+    : on ? `Link labels show each link's capacity (Mbps) and delay (ms) right now. Routes use ${{hop: 'hop count', capacity: 'capacity', delay: 'delay'}[S.ctl.metric] || S.ctl.metric}.${wrrRoutes() ? (wrrRoutes().mode === 'second' ? ` Load balancing: green is the shortest path for ${S.src} to ${S.dst}, blue the second shortest path, which the balanced flows take.` : wrrRoutes().mode === 'random' ? ` Load balancing: green is the shortest path for ${S.src} to ${S.dst}, blue the random path that carried the most flows.` : wrrRoutes().mode === 'metric2' ? ` Load balancing: green is the shortest path for ${S.src} to ${S.dst}, blue the metric-aware path (the shortest path by ${S.lb.metric2_used}).` : ` Load balancing: green is the predominant path for ${S.src} to ${S.dst}, blue the secondary path.`) : ''} Click a link to change it, or a switch to see its flow table.` : 'Start the controller and Mininet to see what is discovered. Link labels show Mbps and ms.';
+  renderMap(); renderTabs(); renderSteps();
+}
+
+/* ---------------- Live delay: probe receipts and per-link delay, every second ---------------- */
+const LIVE = {seq: 0, samples: [], rounds: [], probes: null, now: 0, paused: false, win: 120, busy: false};
+async function liveTick() {
+  if (S.tab !== 'live' || LIVE.paused || LIVE.busy || !online()) return;
+  LIVE.busy = true;
+  try {
+    const r = await api('ctl/delays/live?since=' + LIVE.seq);
+    if (r && Array.isArray(r.samples)) {
+      if (r.seq < LIVE.seq) LIVE.samples = [];             // controller restarted: start over
+      LIVE.samples = LIVE.samples.concat(r.samples).filter(x => x.t > r.now - 300);
+      LIVE.seq = r.seq; LIVE.rounds = r.rounds || []; LIVE.probes = r.probes; LIVE.now = r.now; LIVE.interval = r.interval_s;
+      render();
+    }
+  } finally { LIVE.busy = false; }
+}
+setInterval(liveTick, 1000);
+const hms = t => new Date(t * 1000).toISOString().slice(11, 23);
+const ms2 = v => v == null ? '–' : (Math.round(v * 100) / 100).toFixed(2);
+function niceMax(v) {                       // a round top for the y axis
+  const p = Math.pow(10, Math.floor(Math.log10(v || 1))), n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+function liveView(on) {
+  if (!on) return '<div class="mute">Start the controller and Mininet to see live delay.</div>';
+  if (!LIVE.now) return '<div class="mute">Waiting for the first probes…</div>';
+  if (!(S.ctl.links || []).length) return `<div class="pred"><b>Nothing to measure: this network has no links between switches.</b><span class="small mute">Delay is measured on switch-to-switch links, and the running topology has ${(S.ctl.switches || []).length} switch${(S.ctl.switches || []).length === 1 ? '' : 'es'} and no such links. Load a topology with several connected switches (for example the Example network or seven_switch in the Topology panel) and start Mininet again.</span></div>`;
+  const now = LIVE.now, t0 = now - LIVE.win, S1 = LIVE.samples.filter(x => x.t >= t0);
+  const last10 = LIVE.samples.filter(x => x.t > now - 10).length / 10;
+  const r60 = LIVE.rounds.filter(r => r.done && r.t > now - 60), sent = r60.reduce((a, r) => a + r.sent, 0), got = r60.reduce((a, r) => a + r.received, 0);
+  const lastT = LIVE.samples.length ? LIVE.samples[LIVE.samples.length - 1].t : null;
+  const tile = (label, v, sub) => `<div class="tile"><div class="small mute">${label}</div><div class="v">${v}</div><div class="small mute">${sub}</div></div>`;
+  let h = `<div class="row" style="margin-bottom:12px"><button data-live="pause" class="${LIVE.paused ? 'primary' : ''}">${LIVE.paused ? 'Resume' : 'Pause'}</button>` +
+    [[60, '1 min'], [120, '2 min'], [300, '5 min']].map(([v, l]) => `<button data-live="${v}" class="${LIVE.win === v ? 'primary' : ''}">${l}</button>`).join('') +
+    `<span class="small mute">${LIVE.paused ? 'Paused · probing continues in the controller' : 'Updating every second'} · times UTC</span></div>` +
+    '<div class="tiles">' +
+    tile('Probe receipts / s', last10.toFixed(1), 'last 10 s') +
+    tile('Received / sent', `${got} / ${sent}`, 'last 60 s') +
+    tile('Lost', `${sent - got}`, sent ? `${(100 * (sent - got) / sent).toFixed(1)} % · last 60 s` : 'last 60 s') +
+    tile('Last receipt', lastT == null ? '–' : `${Math.max(0, now - lastT).toFixed(1)} s`, lastT == null ? 'none yet' : 'ago · ' + hms(lastT)) + '</div>';
+  const W = Math.max(300, ($('tab-body').clientWidth || 900) - 30);   // inner width of a card
+  // probe rounds: stacked bars, received (blue) + lost (red), 2 px gap
+  const rs = LIVE.rounds.filter(r => r.t >= t0 && r.done), top = niceMax(Math.max(1, ...rs.map(r => r.sent)));
+  const L = 34, R = 10, T = 8, H = 96, B = 18, x = t => L + (t - t0) / LIVE.win * (W - L - R), y = v => T + H - v / top * H;
+  const bw = Math.max(2, (W - L - R) * (LIVE.interval || 2) / LIVE.win - 2);
+  let bars = `<line x1="${L}" x2="${W - R}" y1="${y(0)}" y2="${y(0)}" stroke="var(--line2)"/>` +
+    [top / 2, top].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" fill="var(--mute)" font-size="11" font-family="var(--mono)">${v}</text>`).join('') +
+    `<text x="${L - 6}" y="${y(0) + 4}" text-anchor="end" fill="var(--mute)" font-size="11" font-family="var(--mono)">0</text>`;
+  rs.forEach(r => {
+    const lost = r.sent - r.received, xx = x(r.t) - bw / 2, tip = `round ${r.n} · ${hms(r.t)}\n${r.sent} sent · ${r.received} received · ${lost} lost`;
+    bars += `<rect x="${xx}" y="${y(r.received)}" width="${bw}" height="${Math.max(0, y(0) - y(r.received))}" rx="2" fill="var(--s1)" data-tip="${esc(tip)}"/>`;
+    if (lost > 0) bars += `<rect x="${xx}" y="${y(r.sent)}" width="${bw}" height="${Math.max(1, y(r.received) - y(r.sent) - 2)}" rx="2" fill="var(--bad)" data-tip="${esc(tip)}"/>`;
+  });
+  const xlab = (yy) => [[t0, `−${LIVE.win} s`, 'start'], [now - LIVE.win / 2, `−${LIVE.win / 2} s`, 'middle'], [now, 'now', 'end']].map(([t, l, a]) => `<text x="${x(t)}" y="${yy}" text-anchor="${a}" fill="var(--mute)" font-size="11" font-family="var(--mono)">${l}</text>`).join('');
+  h += `<div class="lcard" style="margin-bottom:12px"><div class="row between"><b>Probe rounds</b><span class="small"><span class="lkey"><i style="background:var(--s1)"></i>received</span><span class="lkey"><i style="background:var(--bad)"></i>lost</span></span></div>` +
+    `<svg width="${W}" height="${T + H + B + 4}" role="img" aria-label="Probe packets received and lost per round">${bars}${xlab(T + H + B)}</svg></div>`;
+  // one chart per link (small multiples, each its own scale)
+  const links = [...new Set(S1.map(s => s.link).concat(((S.delays || {}).links || []).map(l => l.a + '-' + l.b)))]
+    .sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  const CW = Math.max(280, Math.floor((W + 26 - 12) / Math.max(1, Math.floor((W + 26 + 12) / 332))) - 26);
+  h += `<div class="row between" style="margin:4px 0 8px"><b>Delay per link</b><span class="small"><span class="lkey"><i style="background:var(--s1);border-radius:50%"></i>one probe (sample)</span><span class="lkey"><i style="background:var(--s2);height:3px"></i>delay used for routing</span><span class="lkey"><i style="border-top:2px dashed var(--mute);height:0;border-radius:0"></i>configured</span></span></div><div class="live-grid">`;
+  links.forEach(k => {
+    const pts = S1.filter(s => s.link === k), lastP = pts[pts.length - 1];
+    const conf = lastP ? lastP.configured : null, used = lastP ? lastP.used : null;
+    const ymax = niceMax(Math.max(conf || 0, used || 0, ...pts.map(p => p.ms)) * 1.1 || 1);
+    const cL = 40, cR = 8, cT = 8, cH = 104, cB = 18, cx = t => cL + (t - t0) / LIVE.win * (CW - cL - cR), cy = v => cT + cH - Math.min(v, ymax) / ymax * cH;
+    let g = [0, ymax / 2, ymax].map(v => `<line x1="${cL}" x2="${CW - cR}" y1="${cy(v)}" y2="${cy(v)}" stroke="${v ? 'var(--line)' : 'var(--line2)'}"/><text x="${cL - 6}" y="${cy(v) + 4}" text-anchor="end" fill="var(--mute)" font-size="11" font-family="var(--mono)">${+v.toFixed(2)}</text>`).join('');
+    if (conf != null) g += `<line x1="${cL}" x2="${CW - cR}" y1="${cy(conf)}" y2="${cy(conf)}" stroke="var(--mute)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+    if (pts.length) g += `<polyline fill="none" stroke="var(--s2)" stroke-width="2" stroke-linejoin="round" points="${pts.map((p, i) => (i ? cx(p.t) + ',' + cy(pts[i - 1].used) + ' ' : '') + cx(p.t) + ',' + cy(p.used)).join(' ')} ${cx(now)},${cy(used)}"/>`;
+    g += pts.map(p => { const tip = `${hms(p.t)} · ${p.dir.replace('>', ' → ')}\nsample ${ms2(p.ms)} ms (probe ${ms2(p.raw)} ms)\nused for routing ${ms2(p.used)} ms · configured ${p.configured} ms`;
+      return `<circle cx="${cx(p.t)}" cy="${cy(p.ms)}" r="4" fill="var(--s1)" stroke="var(--panel)" stroke-width="2" ${p.ms > ymax ? 'opacity=".6"' : ''}/><circle cx="${cx(p.t)}" cy="${cy(p.ms)}" r="9" fill="transparent" data-tip="${esc(tip)}"/>`; }).join('');
+    h += `<div class="lcard"><div class="row between" style="align-items:baseline"><b class="mono">${esc(k.replace('-', '–'))}</b><span class="small mute">${pts.length} probes</span></div>` +
+      `<div class="small" style="margin:2px 0 4px"><span style="color:var(--ink)">used ${ms2(used)} ms</span> <span class="mute">· last ${lastP ? ms2(lastP.ms) : '–'} ms · configured ${conf == null ? '–' : conf + ' ms'}</span></div>` +
+      `<svg width="${CW}" height="${cT + cH + cB + 4}" role="img" aria-label="Delay samples on link ${esc(k)}">${g}${[[t0, '−' + LIVE.win + ' s', 'start'], [now, 'now', 'end']].map(([t, l, a]) => `<text x="${cx(t)}" y="${cT + cH + cB}" text-anchor="${a}" fill="var(--mute)" font-size="11" font-family="var(--mono)">${l}</text>`).join('')}</svg></div>`;
+  });
+  h += '</div>';
+  // latest receipts
+  const feed = LIVE.samples.slice(-12).reverse();
+  h += '<div style="margin-top:14px"><b>Latest receipts</b></div>' + (feed.length ? '<table><thead><tr><th>Time (UTC)</th><th>Probe</th><th>Probe time</th><th>Link delay sample</th><th>Used for routing</th><th>Configured</th></tr></thead><tbody>' +
+    feed.map(p => `<tr><td class="mono">${hms(p.t)}</td><td class="mono">${esc(p.dir.replace('>', ' → '))}</td><td class="mono">${ms2(p.raw)} ms</td><td class="mono" style="color:var(--ink)">${ms2(p.ms)} ms</td><td class="mono">${ms2(p.used)} ms</td><td class="mono">${p.configured} ms</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="mute">No probes received yet.</div>');
+  return h;
+}
+// hover tooltip for the live charts (bars and dots carry data-tip)
+const vtip = document.createElement('div'); vtip.id = 'vtip'; vtip.hidden = true; document.body.appendChild(vtip);
+$('tab-body').addEventListener('mousemove', e => {
+  const t = e.target.closest && e.target.closest('[data-tip]');
+  if (!t) { vtip.hidden = true; return; }
+  vtip.textContent = t.dataset.tip; vtip.hidden = false;
+  const r = vtip.getBoundingClientRect();
+  vtip.style.left = Math.min(innerWidth - r.width - 8, e.clientX + 14) + 'px'; vtip.style.top = Math.max(8, e.clientY - r.height - 12) + 'px';
+});
+$('tab-body').addEventListener('mouseleave', () => { vtip.hidden = true; });
+
+/* ---------------- tabs under the map ---------------- */
+// extra match fields of a load-balancing rule: one flow (protocol and ports), or every IPv4 packet (the catch rule)
+const flowDesc = r => r.proto ? ` · ${{1: 'ICMP', 6: 'TCP', 17: 'UDP'}[r.proto] || 'IP ' + r.proto}${r.sport != null ? ` ${r.sport} → ${r.dport}` : ''}` : r.ipv4 ? ' · any new IPv4 flow' : '';
+const fmtBytes = n => n >= 1048576 ? (n / 1048576).toFixed(2) + ' MB' : n >= 10240 ? (n / 1024).toFixed(1) + ' KB' : n + ' B';
+/* "How to read this tab": what each tab shows, how to read it, where the data comes from and how it is worked out */
+const COSTS = '<b>Hop count</b>: every link costs 1, so the cost is the number of switch-to-switch links. <b>Capacity</b>: a link costs 1000 ÷ its Mbps (100 Mbps → 10, 10 Mbps → 100), so fast links are cheap. <b>Delay</b>: a link costs its delay in ms, so the cost is the total one-way delay.';
+const PKT = 'A ping packet is <b>98 bytes</b> on the wire: 56 bytes of data + 8 ICMP header + 20 IPv4 header + 14 Ethernet header (ping itself reports "64 bytes", which is the ICMP part). Before the first ping a host may send a <b>42-byte ARP</b> request ("who has 10.0.0.4?"), which the controller answers itself.';
+const HELP = {
+  paths: [['What it shows', 'The route the controller has put into the switches for every pair of hosts that has exchanged traffic. Each route works in both directions.'],
+    ['How to read it', '<b>Pair</b>: the two hosts. <b>Path</b>: the hosts and switches the packets cross, in order. <b>Cost</b>: the total cost of that route under the current metric (lower is better). <b>Switches settled</b> (Dijkstra, A*): how many switches the search had to settle before it reached the destination; A* usually needs fewer than Dijkstra for the same route. <b>Link checks</b> (Bellman-Ford): how many times it tried a link, over all its rounds. Click a row to light the path up on the map.'],
+    ['Where it comes from', 'The controller\'s REST API (<span class="mono">/api/state</span>), read every 2 seconds. A pair appears the first time its hosts send a packet to each other (ping, iperf3, traceroute); pairs that never talked have no row.'],
+    ['How it is calculated', 'The controller runs the chosen shortest-path algorithm over the switch links it has discovered (with LLDP). <b>Dijkstra</b> settles switches in order of their cost from the source. <b>A*</b> settles them in order of cost so far plus an estimate of the cost still to go: the fewest hops left to the destination × the cheapest link cost under the current metric. That estimate never overshoots, so A* finds the same cheapest route while looking at fewer switches. <b>Bellman-Ford</b> has no queue: it checks every link in rounds, lowering costs, until a round changes nothing. It does more work, but it would still be right with negative link costs. The controller then installs one forwarding rule per direction on every switch on the route. It recalculates every route when the metric changes or a link changes, goes down or comes back. ' + COSTS]],
+  pingall: [['What it shows', 'One ping from every host to every other host: with n hosts that is n × (n − 1) pings, sent one at a time so each result is shown as it arrives.'],
+    ['How to read it', '<b>Result</b>: ✓ reply or ✕ no reply. <b>Time</b>: round-trip time, out and back, as measured by ping. It is roughly twice the sum of the link delays on the path; the first packet of a new pair is a little slower because it goes via the controller. <b>Packets (size)</b>: requests sent, replies received, and bytes per packet on the wire. <b>Path taken</b>: the route the controller used for that pair. Click a row to light it up.'],
+    ['Packet size', PKT + ' The summary line adds up the bytes sent and received.'],
+    ['Where it comes from', 'Each row is a real <span class="mono">ping -c 1 -W 1</span> run inside the source host in Mininet, through the dashboard\'s Ping. A ping with no reply is retried once with 2 packets ("on retry").']],
+  trace: [['What it shows', 'Every switch the packets from the source pass through on the way to the destination.'],
+    ['How to read it', '<b>Hop</b>: step number. <b>Switch</b>: the switch. <b>In port</b>: the port the packets arrive on. <b>Out port</b>: the port the forwarding rule sends them out of. <b>Next</b>: what is at the other end of that port. <b>Link</b>: that link\'s capacity and delay. <b>Packets matched</b>: how many packets have used this rule since it was installed.'],
+    ['Where it comes from', 'Mininet sends one 98-byte ping (so the route is installed), runs <span class="mono">tracepath</span>, then reads each switch\'s flow table with <span class="mono">ovs-ofctl dump-flows</span>, following the rule for source MAC → destination MAC from switch to switch.'],
+    ['Why IP traceroute shows 1 hop', 'Normal traceroute counts routers, which lower the IP TTL. These OpenFlow switches forward by MAC address and leave the TTL alone, so the destination answers at hop 1 even though the packets crossed several switches. tracepath probes are as big as the path allows (its MTU, shown as <span class="mono">pmtu 1500</span>): 1500-byte IP packets, 1514 bytes on the wire.']],
+  flows: [['What it shows', 'The forwarding rules on one switch. Pick the switch with the buttons, or click a switch on the map.'],
+    ['How to read it', '<b>Match</b>: packets from this source host to this destination host (matched by MAC address). <b>Output port</b>: where the switch sends them. <b>Priority</b>: 10 for the controller\'s routes (shortest path, matched by MAC address only); with load balancing on, 15 for the rule on a pair\'s first switch that sends each new IPv4 flow to the controller (output "controller"), and 20 for the per-flow rules weighted round robin installs along the path it picked (the match then names the protocol and ports, and the rule disappears after 20 s without traffic); 65535 for the LLDP rule Ryu adds so the switches send link-discovery packets to the controller (the hidden priority-0 rule sends anything else unmatched to the controller). <b>Packets / Bytes</b>: counters since the rule was installed. <b>Avg packet</b>: bytes ÷ packets. Pings are 98 B each; iperf3\'s TCP acknowledgements (the return direction) are 66 B and ARP packets 42 B, which pull an average down; the LLDP row averages 60 B. iperf3 data averages several KB: Mininet\'s virtual links let Linux hand the switch TCP data in large chunks (segmentation offload) instead of the 1514-byte packets a real wire would carry.'],
+    ['Where it comes from', 'While this tab is open, the controller asks every switch for its flow statistics (OpenFlow flow-stats request) every 2 seconds.'],
+    ['Good to know', 'Each route puts two rules on every switch it crosses, one per direction. When a route changes, the old rules are deleted and the counters start again from 0.']],
+  delays: [['What it shows', 'The delay of every switch-to-switch link as the <b>controller measures it</b>, next to the delay set in the topology (configured), and which of the two the Delay metric is using.'],
+    ['How to read it', '<b>Configured</b>: the delay set on the link in Mininet. <b>Measured</b>: the link\'s base delay, worked out from the fastest of the controller\'s last 10 samples; <b>Difference</b> is measured − configured. <b>Median / Max</b>: how much the samples vary (jitter); a big gap means packets are sometimes held up in the switches or the VM. <b>Each way</b>: the base delay for each direction. <b>Used for routing</b>: the delay the Delay metric costs the link by, and where it comes from. A link changed a moment ago uses its configured value until it has been measured again. <b>Switch round trips</b>: the loop-probe time of each switch (lowest recent value), half of which is subtracted at each end; the OpenFlow echo time is shown only for comparison.'],
+    ['How it is measured', 'Every 2 seconds the controller sends each switch a loop probe: an OpenFlow packet-out the switch hands straight back as a packet-in (controller → switch → controller). It then sends one probe out of each end of every link: the probe crosses the link and the far switch hands it back. That trip is controller → switch A → link → switch B → controller, so <b>link delay = probe time − (loop time of A + loop time of B) ÷ 2</b>. Probes go one at a time so none waits behind another. The controller keeps each link\'s last 10 probe times (5 rounds, both directions) and each switch\'s last 10 loop times, and uses the <b>lowest</b> of each, as TCP BBR does with round-trip times: delays in the switches, the controller or the VM can only add time, never remove it, so the fastest sample shows the link\'s own delay. A higher delay is adopted once all 10 samples show it (5 rounds, about 15–20 seconds); a lower one at once. Routes switch to a new measured value only when it moves by more than 1 ms and 15%, so noise does not make routes flap.'],
+    ['Where it comes from', 'The controller\'s <span class="mono">/api/delays</span>, read every 2 seconds while this tab is open. Every sample is written with its time to <span class="mono">logs/delays.csv</span>; each time a measured value is adopted, a <span class="mono">delay_measured</span> event (and, under the Delay metric, a <span class="mono">delay_reroute</span> with its convergence time) appears in the Convergence log.']],
+  live: [['What it shows', 'The controller\'s delay probes as they arrive, updated every second: how many come back, and the delay each one measured on every link, over the last minutes.'],
+    ['How to read it', '<b>Tiles</b>: probe packets received per second (last 10 s); received and sent in the last 60 s; how many were lost; how long ago the last one arrived. <b>Probe rounds</b>: one bar per round (every 2 s), blue = probes that came back, red = probes lost. <b>One chart per link</b>, each with its own scale: every <b style="color:var(--s1)">dot</b> is one probe that crossed the link (its delay sample), the <b style="color:var(--s2)">orange line</b> is the delay routing uses for that link, and the dashed line is the configured delay. Dots far above the line are probes held up in the switches or the VM; the line follows the fastest dots (base delay). Hover a dot or bar for its numbers. <b>Latest receipts</b>: the newest probes, newest first.'],
+    ['Where it comes from', 'The controller\'s <span class="mono">/api/delays/live</span>, asked every second for the probes received since the last ask. Times are UTC from the controller. Every sample is also in <span class="mono">logs/delays.csv</span>. <b>Pause</b> freezes the view (probing goes on).']],
+  log: [['What it shows', 'Everything the controller did, newest first: switch_discovered, link_discovered, host_discovered, path_installed, metric_change, algorithm_change, link_change, link_lost / link_down and link_up.'],
+    ['How to read it', '<b>Time</b>: when it happened (UTC). <b>Event</b>: what happened. <b>Metric</b>: the routing metric at that moment. <b>Converged</b>: how long the network took to switch to the new routes, in ms. <b>Detail</b>: the routes after the change, or what was discovered.'],
+    ['How convergence is measured', 'The controller starts a timer when the change is requested, recalculates every route, sends the new rules, then sends each affected switch an OpenFlow barrier request. A switch answers a barrier only after it has applied every rule sent before it, so the time to the last barrier reply is when the whole network is using the new routes.'],
+    ['Where it comes from', 'The controller writes every event to <span class="mono">logs/events.csv</span> (which also has <b>total_cost</b>, the sum of the costs of all installed routes). Export CSV downloads what is shown here.']],
+  all: [['What it shows', 'The cheapest cost between every pair of switches under the current metric, worked out in your browser as a check on the controller.'],
+    ['How to read it', 'Read along the row for the "from" switch and down the column for the "to" switch. – means no route. The highlighted cell is the pair of switches your chosen source and destination hosts are attached to; the box under the table checks that it agrees with Dijkstra.'],
+    ['How it is calculated', 'Floyd-Warshall: start with the cost of each direct link (or infinity), then try every switch k as a stop-over: if going a → k → b is cheaper than the best known a → b, keep it. After trying every k, every cell is the cheapest cost. It uses the live link values and leaves out links that are down. ' + COSTS]],
+  out: [['What it shows', 'The raw output of the last Ping, Ping all, Traceroute, iperf3 or test suite run.'],
+    ['Reading ping output', '<span class="mono">64 bytes from 10.0.0.4: icmp_seq=1 ttl=64 time=10.6 ms</span>: one reply. 64 bytes is the ICMP part (98 on the wire); ttl=64 unchanged means no router was crossed; time is the round trip. The summary gives packets sent and received, loss, and min / avg / max / mdev (spread) of the times. ' + PKT],
+    ['Reading iperf3 output', 'iperf3 sends TCP data as fast as it can for 3 seconds. <b>Transfer</b> is how much data went through in each interval, <b>Bitrate</b> the speed, <b>Retr</b> TCP retransmissions. The <b>receiver</b> line at the bottom is the real throughput, and it is limited by the slowest link on the path. On a real wire full TCP packets are 1514 bytes (1500-byte IP packets); inside Mininet the virtual links carry them in larger chunks, so the Flow tables show bigger averages.'],
+    ['Load management strategies', '<b>Weighted round robin</b>: each new flow takes the next path in turn, weighted by 1 / cost. <b>Random</b>: each new flow takes a path drawn at random from all loop-free paths between the two hosts, each equally likely, and every load test starts a new draw; the report lists how many different paths the flows took and the most used ones. <b>Second metric aware</b>: the same shortest paths, weighted by 1 / their cost under a second metric, which is one of the two metrics the routes are not chosen by (routing by hop count: capacity or delay; by capacity: hop count or delay; by delay: hop count or capacity). <b>Second shortest path</b>: every new flow takes the second shortest path, moving the traffic off the shortest one.'],
+    ['Reading the load test', 'The Load test sends 24 UDP flows from Source to Destination, 50 packets each, with 1472 bytes of data per packet: 1500-byte IP packets, <b>1514 bytes</b> on the wire, the largest that fit. Each flow uses its own source port, so the controller sees 24 new flows. With load balancing on, weighted round robin gives each new flow the next path in turn, the shortest paths more often (weight ∝ 1 / cost). The table lists each path\'s weight and share, how many flows it got and how many were expected, and the bytes counted by the flows\' rules on the first switch; then every flow with its source port and path. With load balancing off every flow takes the shortest path, for comparison.'],
+    ['Reading the test suite', 'It checks that discovery found every switch, link and host; for each metric that the route is the cheapest (compared with Bellman-Ford), that the flow tables follow it, that pings get through and that convergence is under 2000 ms; and that changing the metric or a link changes the route. Results are also saved in <span class="mono">logs/test_results.csv</span>.']],
+  procs: [['What it shows', 'The last 25 lines the controller (Ryu) and Mininet printed. Use it when something does not work.'],
+    ['How to read it', 'Controller lines like <span class="mono">"GET /api/state HTTP/1.1" 200</span> are just the dashboard asking for updates every 2 seconds; look for "Error" or "Traceback" lines instead. Mininet prints its start-up (adding hosts, switches and links, with each link\'s speed and delay). The repeated <span class="mono">sch_htb: quantum of class … is big</span> warning is harmless: Linux traffic control warns about the high rates.'],
+    ['Where it comes from', 'The files <span class="mono">logs/controller.log</span> and <span class="mono">logs/mininet.log</span> in the project folder, which hold the full output.']]};
+function helpBox(tab) {
+  const items = HELP[tab]; if (!items) return '';
+  return `<details class="help" data-help="${tab}" ${S.help[tab] ? 'open' : ''}><summary>How to read this tab</summary>` +
+    items.map(([t, d]) => `<div class="hrow"><b>${t}</b><div>${d}</div></div>`).join('') + '</details>';
+}
+const TABS = [['paths', 'Installed paths'], ['pingall', 'Ping all'], ['trace', 'Traceroute'], ['flows', 'Flow tables'], ['delays', 'Measured delay'], ['live', 'Live delay'], ['log', 'Convergence log'], ['all', 'All pairs (Floyd-Warshall)'], ['out', 'Test output'], ['procs', 'Process logs']];
+function renderTabs() {
+  $('tabs').innerHTML = TABS.map(([id, label]) => `<button data-tab="${id}" class="${S.tab === id ? 'on' : ''}">${label}</button>`).join('');
+  const on = online(); let h = '';
+  if (S.tab === 'paths') {
+    const ps = on ? S.ctl.paths : [];
+    h = ps.length ? '<div class="small mute" style="margin-bottom:8px">Click a row to light that path up on the map.</div><table><thead><tr><th>Pair</th><th>Path</th><th>Cost</th><th>' + (S.ctl.algorithm === 'bellman_ford' ? 'Link checks' : 'Switches settled') + '</th></tr></thead><tbody>' +
+      ps.map(p => { const sel = S.preview && samePath(S.preview.path, p.path);
+        return `<tr class="${sel ? 'sel' : ''}" ${showAttr(p.path, `installed path ${p.src} to ${p.dst}`, p.src, p.dst)}><td>${esc(p.src)} to ${esc(p.dst)}</td><td class="mono">${esc(p.path.join(' → '))}</td><td>${num(p.cost)}</td><td>${p.expanded == null ? '–' : esc(p.expanded)}</td></tr>`; }).join('') + '</tbody></table>'
+      : '<div class="mute">No paths installed yet. The controller installs a path the first time two hosts talk, so run a ping.</div>';
+  } else if (S.tab === 'pingall') {
+    const P = S.pa;
+    if (!P) h = '<div class="mute">Click <b>Ping all hosts</b> to ping every host from every other host, one at a time. Each ping is listed here with its result, time and the path the packets took.</div>';
+    else {
+      const ok = P.rows.filter(x => x.ok).length, bad = P.rows.length - ok;
+      const head = P.running ? `Pinging ${P.rows.length + 1} of ${P.total}…` : P.stopped ? `Stopped after ${P.rows.length} of ${P.total}` : `Done: ${P.total} pings`;
+      const out = P.rows.reduce((s, x) => s + x.sent * (x.frame || 0), 0), back = P.rows.reduce((s, x) => s + x.recv * (x.frame || 0), 0);
+      const fr = (P.rows.find(x => x.frame) || {}).frame;
+      h = `<div class="row small" style="margin-bottom:10px;gap:16px"><b>${head}</b><span style="color:var(--acc)">${ok} answered</span><span style="color:${bad ? 'var(--bad)' : 'var(--mute)'}">${bad} no reply</span>` +
+        (fr ? `<span class="mute">${fr}-byte packets · ${fmtBytes(out)} sent, ${fmtBytes(back)} back</span>` : '') + `<span class="mute">Click a row to light its path up on the map.</span></div>` +
+        '<table><thead><tr><th>#</th><th>From</th><th>To</th><th>Result</th><th>Time</th><th>Packets (size)</th><th>Path taken</th></tr></thead><tbody>' +
+        P.rows.map((x, i) => { const sel = S.preview && x.path && samePath(S.preview.path, x.path);
+          return `<tr class="${sel ? 'sel' : ''}" ${showAttr(x.path, `ping path ${x.src} to ${x.dst}`, x.src, x.dst)}><td class="mute">${i + 1}</td><td class="mono">${esc(x.src)}</td><td class="mono">${esc(x.dst)}</td>` +
+            `<td class="${x.ok ? 'ok' : 'bad'}">${x.ok ? '✓ reply' + (x.retry ? ' (on retry)' : '') : '✕ ' + esc(x.err || 'no reply')}</td>` +
+            `<td class="mono">${x.rtt != null ? num(x.rtt) + ' ms' : '–'}</td>` +
+            `<td class="mono" title="requests sent / replies received, bytes per packet on the wire">${x.frame ? `${x.sent} out, ${x.recv} back × ${x.frame} B` : '–'}</td>` +
+            `<td class="mono">${x.path ? esc(x.path.join(' → ')) : '–'}</td></tr>`; }).join('') +
+        (P.running ? `<tr><td class="mute">${P.rows.length + 1}</td><td class="mono">${esc(P.next[0])}</td><td class="mono">${esc(P.next[1])}</td><td class="mute pulse" colspan="4">pinging…</td></tr>` : '') +
+        '</tbody></table>';
+    }
+  } else if (S.tab === 'trace') {
+    const r = S.trace;
+    h = !r ? '<div class="mute">Pick a source and destination, then click <b>Traceroute</b> to see every switch the packets pass through.</div>' :
+      `<div class="small mute">${esc(r.src)} to ${esc(r.dst)}${r.rtt ? ` · ${num(r.rtt)} ms round trip` : ''}</div><div class="pathline" ${r.ok ? showAttr(r.path, `traced path ${r.src} to ${r.dst}`, r.src, r.dst) : ''} style="margin:4px 0 12px;color:${r.ok ? 'var(--acc)' : 'var(--bad)'}">${esc(r.path.join(' → '))}</div>` +
+      '<table><thead><tr><th>Hop</th><th>Switch</th><th>In port</th><th>Out port</th><th>Next</th><th>Link</th><th>Packets matched</th></tr></thead><tbody>' +
+      r.hops.map((x, i) => x.error ? `<tr><td>${i + 1}</td><td class="mono">${esc(x.sw)}</td><td>${esc(x.in)}</td><td colspan="4" style="color:var(--bad)">${esc(x.error)}</td></tr>`
+        : `<tr><td>${i + 1}</td><td class="mono">${esc(x.sw)}</td><td>${esc(x.in)}</td><td>${esc(x.out)}</td><td class="mono">${esc(x.next)}</td><td class="mono">${x.bw ? esc(num(x.bw) + ' Mbps, ' + num(x.delay) + ' ms') : '–'}</td><td>${esc(x.pkts)}</td></tr>`).join('') +
+      '</tbody></table>' +
+      (r.pmtu ? `<div class="small" style="margin-top:10px">Packets sent for this trace: one ping of <b>98 bytes</b> on the wire (so the route is installed), then tracepath probes of up to <b>${r.pmtu}-byte</b> IP packets, <b>${r.pmtu + 14} bytes</b> on the wire. ${r.pmtu} is the largest packet the path carries (its MTU).</div>` : '') +
+      '<div class="small mute" style="margin:12px 0 6px">The hops come from the OpenFlow rules on each switch. The switches forward by MAC address and never lower the IP TTL, so a normal IP traceroute (below) reaches the destination at hop 1.</div>' +
+      `<pre>${esc(r.out)}</pre>`;
+  } else if (S.tab === 'flows') {
+    const sws = Object.keys(S.flows).sort((a, b) => a.slice(1) - b.slice(1));
+    if (!sws.includes(S.sw)) S.sw = sws[0] || '';
+    const name = {}; if (on) for (const x of S.ctl.hosts) name[x.mac] = x.id;
+    const rows = S.flows[S.sw] || [];
+    h = !on ? '<div class="mute">The controller is not running.</div>' :
+      `<div class="row" style="margin-bottom:10px">${sws.map(s => `<button data-sw="${esc(s)}" class="${s === S.sw ? 'on' : ''}">${esc(s)}</button>`).join('')}</div>` +
+      (rows.length ? '<table><thead><tr><th>Match (source to destination)</th><th>Output port</th><th>Priority</th><th>Packets</th><th>Bytes</th><th>Avg packet</th></tr></thead><tbody>' +
+        rows.map(r => `<tr><td class="mono">${!r.src && r.dst === '01:80:c2:00:00:0e' ? 'LLDP link-discovery packets (any source to 01:80:c2:00:00:0e)' : esc(name[r.src] || r.src || 'any') + ' to ' + esc(name[r.dst] || r.dst || 'any') + flowDesc(r)}</td><td>${esc((r.out || []).map(o => o === 4294967293 ? 'controller' : o).join(', '))}</td><td>${esc(r.prio)}</td><td>${esc(r.pkts)}</td>` +
+          `<td class="mono">${r.bytes != null ? esc(fmtBytes(r.bytes)) : '–'}</td><td class="mono">${r.bytes != null && r.pkts > 0 ? Math.round(r.bytes / r.pkts) + ' B' : '–'}</td></tr>`).join('') + '</tbody></table>'
+        : `<div class="mute">${S.sw ? esc(S.sw) + ' holds no forwarding rules yet.' : 'No switches connected.'}</div>`);
+  } else if (S.tab === 'delays') {
+    const d = S.delays, num = v => (Math.round(v * 100) / 100).toString(), f = v => v == null ? '–' : num(v) + ' ms';
+    if (!on || !d) h = '<div class="mute">Start the controller and Mininet; the first measurements arrive after about 6 seconds.</div>';
+    else if (!d.links.length) h = '<div class="mute">Nothing to measure: the running network has no links between switches. Load a topology with several connected switches.</div>';
+    else {
+      const src = d.source, ok = d.links.filter(l => l.measured != null);
+      const err = ok.length ? ok.reduce((a, l) => a + Math.abs(l.diff), 0) / ok.length : null;
+      const sw = Object.keys(d.loop || {});
+      h = `<div class="row" style="margin-bottom:10px;flex-wrap:wrap;gap:8px"><span class="small mute">Delay metric uses:</span>` +
+        ['measured', 'configured'].map(x => `<button data-dsrc="${x}" class="${src === x ? 'primary' : ''}">${x === 'measured' ? 'Measured delay' : 'Configured delay'}</button>`).join('') +
+        `<button id="csv-delays" ${d.links.length ? '' : 'disabled'}>Export CSV</button></div>` +
+        `<div class="small mute" style="margin-bottom:10px">${d.links.length} links · ${ok.length} measured · average |measured − configured| ${err == null ? '–' : num(err) + ' ms'} · ${d.probes.rounds} probe rounds, ${d.probes.received} of ${d.probes.sent} link probes back · routing metric now: <b style="color:var(--ink)">${esc(d.metric)}</b></div>` +
+        '<table><thead><tr><th>Link</th><th>Configured</th><th>Measured</th><th>Difference</th><th>Median / Max</th><th>Each way</th><th>Samples</th><th>Used for routing</th></tr></thead><tbody>' +
+        d.links.map(l => `<tr><td class="mono">${esc(l.a)}–${esc(l.b)}</td><td class="mono">${l.known === false ? 'not reported' : f(l.configured)}</td><td class="mono" style="color:var(--ink);font-weight:600">${f(l.measured)}</td>` +
+          `<td class="mono">${l.diff == null ? '–' : (l.diff >= 0 ? '+' : '') + num(l.diff) + ' ms'}</td><td class="mono">${l.median == null ? '–' : num(l.median) + ' / ' + num(l.max)}</td>` +
+          `<td class="mono small">${Object.entries(l.directions).map(([k, v]) => esc(k.replace('>', '→')) + ' ' + num(v)).join('<br>') || '–'}</td><td>${l.samples}</td>` +
+          `<td class="mono">${f(l.used)} <span class="small mute">${l.in_use}</span></td></tr>`).join('') + '</tbody></table>' +
+        `<div class="small mute" style="margin:12px 0 4px">Switch round trips (ms) · loop probe: lowest recent value, subtracted · OpenFlow echo: median, for comparison only</div><table><thead><tr><th>Switch</th>${sw.map(x => `<th style="text-transform:none">${esc(x)}</th>`).join('')}</tr></thead><tbody>` +
+        `<tr><td>Loop probe</td>${sw.map(x => `<td class="mono">${d.loop[x] == null ? '–' : num(d.loop[x])}</td>`).join('')}</tr>` +
+        `<tr><td>Echo</td>${sw.map(x => `<td class="mono">${d.echo[x] == null ? '–' : num(d.echo[x])}</td>`).join('')}</tr></tbody></table>`;
+    }
+  } else if (S.tab === 'live') {
+    h = liveView(on);
+  } else if (S.tab === 'log') {
+    const ev = S.log.slice().reverse();
+    h = `<div class="row" style="margin-bottom:10px"><button id="csv" ${ev.length ? '' : 'disabled'}>Export CSV</button><span class="small mute">Time is UTC, from the controller.</span></div>` +
+      (ev.length ? '<table><thead><tr><th>Time</th><th>Event</th><th>Metric</th><th>Converged</th><th>Detail</th></tr></thead><tbody>' +
+        ev.map(e => `<tr><td class="mono">${esc(String(e.ts).slice(11))}</td><td>${esc(e.event)}</td><td>${esc(e.metric)}</td><td>${e.conv_ms === '' ? '–' : esc(e.conv_ms) + ' ms'}</td><td class="mono small">${esc(e.detail)}</td></tr>`).join('') + '</tbody></table>'
+        : '<div class="mute">No events yet.</div>');
+  } else if (S.tab === 'all') {
+    const metric = on ? S.ctl.metric : 'hop', unitMs = metric === 'delay' ? ' ms' : '';
+    const sws = S.topo ? S.topo.switches.map(n => n.id).sort((a, b) => a.slice(1) - b.slice(1)) : [];
+    const links = usableLinks(), fw = floydWarshall(sws, links, metric);
+    const a = switchOf(S.src), b = switchOf(S.dst);
+    const cell = v => v === Infinity ? '–' : num(v);
+    let check = '';
+    if (a && b && a in fw.dist && b in fw.dist) {
+      const p = fw.path(a, b), d = dijkstra(links, metric, a, b);
+      const same = p && d ? Math.abs(fw.dist[a][b] - d.cost) < 0.01 : !p && !d;
+      check = `<div class="pred" style="margin-top:12px"><span class="small mute">${esc(S.src)} to ${esc(S.dst)} by Floyd-Warshall${p ? ' · cost ' + num(fw.dist[a][b]) + unitMs : ''} · ${same ? 'agrees with' : 'differs from'} Dijkstra</span><span class="mono">${p ? esc([S.src, ...p, S.dst].join(' → ')) : 'no route'}</span></div>`;
+    }
+    h = !sws.length ? '<div class="mute">No topology loaded.</div>' :
+      `<div class="small mute" style="margin-bottom:10px">Cheapest cost between every pair of switches under <b style="color:var(--ink)">${metric}</b>${on ? '' : ' (controller offline, so hop count is shown)'}, computed in the browser with Floyd-Warshall${unitMs ? ', in ms' : ''}.</div>` +
+      '<table><thead><tr><th scope="col">From \\ to</th>' + sws.map(x => `<th scope="col" style="text-transform:none;font-size:14px;color:var(--ink)">${esc(x)}</th>`).join('') + '</tr></thead><tbody>' +
+      sws.map(r => `<tr><th scope="row" style="border-bottom:1px solid #2A2925;text-transform:none;font-size:14px;color:var(--ink)">${esc(r)}</th>` + sws.map(c => {
+        const pick = (r === a && c === b) || (r === b && c === a);
+        return `<td class="mono" style="${pick ? 'color:var(--acc);font-weight:600' : r === c ? 'color:var(--mute)' : ''}">${cell(fw.dist[r][c])}</td>`;
+      }).join('') + '</tr>').join('') + '</tbody></table>' + check;
+  } else if (S.tab === 'out') {
+    h = `<pre>${esc(S.out || 'Output of ping, iperf3 and the test suite appears here.')}</pre>`;
+  } else {
+    h = ['controller', 'mininet'].map(n => `<div class="small mute" style="margin:6px 0">${n}</div><pre>${esc(S.procs && S.procs[n].log || 'no output')}</pre>`).join('');
+  }
+  $('tab-body').innerHTML = helpBox(S.tab) + h;
+}
+// remember which help boxes are open, since the tab is redrawn every 2 seconds ("toggle" does not bubble, so capture it)
+$('tab-body').addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.help) S.help[e.target.dataset.help] = e.target.open; }, true);
+
+/* ---------------- actions ---------------- */
+async function act(fbId, wait, path, body) { fb(fbId, null, wait); const r = await api(path, body); fb(fbId, r); await refreshSaved(); await poll(); return r; }
+
+for (const n of ['controller', 'mininet'])
+  $('btn-' + n).onclick = () => act('fb-proc', (up(n) ? 'Stopping ' : 'Starting ') + n + '…', `${n}/${up(n) ? 'stop' : 'start'}`, {});
+$('btn-restart').onclick = () => act('fb-proc', 'Restarting both…', 'restart', {});
+$('metrics').onclick = e => { const m = e.target.dataset.metric; if (m) act('fb-route', 'Switching metric…', 'ctl/metric', {metric: m}).then(r => r.ok && fb('fb-route', {note: 'Metric set to ' + m + '. Routes recomputed.'})); };
+$('algos').onclick = e => { const m = e.target.dataset.algo; if (m) act('fb-route', 'Switching algorithm…', 'ctl/algorithm', {algorithm: m}).then(r => r.ok && fb('fb-route', {note: 'Algorithm set to ' + algoName(m) + '. Routes recomputed.'})); };
+$('src').onchange = e => { S.src = e.target.value; S.preview = null; render(); loadSteps().then(render); };
+$('dst').onchange = e => { S.dst = e.target.value; S.preview = null; render(); loadSteps().then(render); };
+// anything marked data-show (predicted paths, installed paths, ping results, traceroute) lights its path up on the map
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-show]'); if (!el) return;
+  const s = SHOW[+el.dataset.show]; if (s) showPath(s.path, s.label, s.src, s.dst);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && S.preview) { S.preview = null; render(); }
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset && e.target.dataset.show !== undefined) { e.preventDefault(); e.target.click(); }
+});
+$('hl-clear').onclick = () => { S.preview = null; render(); };
+async function traffic(op) {
+  if (S.src === S.dst) return fb('fb-route', {error: 'Pick two different hosts.'});
+  S.preview = null;
+  const r = await act('fb-route', op + ' ' + S.src + ' to ' + S.dst + '…', 'net', {op, src: S.src, dst: S.dst});
+  // Light up the route the ping took. Normally that is the installed path (green); if the controller has
+  // no record of it, the route read from the switches is shown instead.
+  const ip = installed();
+  if (r.path && r.path.length > 1 && !(ip && samePath(ip.path, r.path))) S.preview = {path: r.path, label: `route the ping took, ${S.src} to ${S.dst}`};
+  if (r.out) S.out = r.out;
+  render();
+}
+$('btn-ping').onclick = () => traffic('ping');
+$('btn-lb').onclick = async () => {
+  const on = !(S.ctl && S.ctl.lb && S.ctl.lb.enabled);
+  const r = await act('fb-route', (on ? 'Turning on' : 'Turning off') + ' load balancing…', 'ctl/lb', {enabled: on});
+  if (r.ok) fb('fb-route', {note: on ? `Load balancing on (${r.mode_label}): each new flow between two hosts gets one of up to ${r.k} shortest paths. Click Load test to try it.`
+    : 'Load balancing off: every flow takes its pair\'s shortest path again.'});
+};
+$('lb-mode').onchange = $('lb-m2').onchange = async () => {
+  const body = {mode: $('lb-mode').value}; if (body.mode === 'metric2') body.metric2 = $('lb-m2').value;
+  const r = await act('fb-route', 'Switching load management…', 'ctl/lb', body);
+  if (r.ok) fb('fb-route', {note: `Load management set to ${r.mode_label}${r.enabled ? '. New flows use it from now on; flows already balanced are balanced again by their next packet.' : '. Turn load balancing on to use it.'}`});
+};
+$('btn-lbtest').onclick = async () => {
+  if (S.src === S.dst) return fb('fb-route', {error: 'Pick two different hosts.'});
+  S.preview = null;
+  const r = await act('fb-route', `Load test ${S.src} to ${S.dst}: sending 24 UDP flows of 1514-byte packets…`, 'net', {op: 'lbtest', src: S.src, dst: S.dst});
+  if (r.out) { S.out = r.out; S.tab = 'out'; }
+  if (r.lb && r.lb.paths) { S.lb = r.lb; S.lb.test = r.lb.paths.map(p => ({path: p.path, test_flows: p.test_flows, test_bytes: p.test_bytes})); }
+  render();
+};
+$('btn-iperf').onclick = () => traffic('iperf3');
+$('btn-test').onclick = async () => { const r = await act('fb-route', 'Running the test suite (about a minute)…', 'test', {}); S.out = r.out || ''; S.tab = 'out';
+  fb('fb-route', r.offline ? r : {ok: r.ok, [r.ok ? 'note' : 'error']: r.ok ? 'All checks passed.' : 'Some checks failed. See Test output.'}); render(); };
+$('tabs').onclick = e => { if (e.target.dataset.tab) { S.tab = e.target.dataset.tab; poll(); } };
+$('tab-body').onclick = e => {
+  if (e.target.dataset.sw) { S.sw = e.target.dataset.sw; render(); }
+  const lv = e.target.closest && e.target.closest('[data-live]');
+  if (lv) {
+    const v = lv.dataset.live;
+    if (v === 'pause') LIVE.paused = !LIVE.paused; else LIVE.win = +v;
+    render(); if (!LIVE.paused) liveTick();
+  }
+  if (e.target.dataset.dsrc) { api('ctl/delays', {source: e.target.dataset.dsrc}).then(d => { if (d && d.links) S.delays = d; poll(); }); }
+  if (e.target.id === 'csv-delays' && S.delays) {
+    const cols = ['link', 'configured_ms', 'measured_ms', 'difference_ms', 'median_ms', 'max_ms', 'samples', 'used_ms', 'used_source'];
+    const rows = S.delays.links.map(l => [l.a + '-' + l.b, l.configured, l.measured, l.diff, l.median, l.max, l.samples, l.used, l.in_use]
+      .map(v => v == null ? '' : typeof v === 'number' ? Math.round(v * 1000) / 1000 : v).join(','));
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([[cols.join(',')].concat(rows).join('\n')], {type: 'text/csv'})); a.download = 'measured_delays.csv'; a.click();
+  }
+  if (e.target.id === 'csv') {
+    const cols = ['ts', 'event', 'metric', 'conv_ms', 'total_cost', 'detail'];
+    const csv = [cols.join(',')].concat(S.log.map(r => cols.map(c => '"' + String(r[c] ?? '').replace(/"/g, '""') + '"').join(','))).join('\n');
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'})); a.download = 'convergence_log.csv'; a.click();
+  }
+};
+// ping every pair / trace one route
+// Ping all: every ordered pair, one ping at a time, each result listed as it comes in. Click again to stop.
+$('btn-pingall').onclick = async () => {
+  if (S.pa && S.pa.running) { S.pa.stop = true; return; }
+  const hs = S.topo ? S.topo.hosts.map(h => h.id).sort((a, b) => a.slice(1) - b.slice(1)) : [];
+  const pairs = hs.flatMap(s => hs.filter(d => d !== s).map(d => [s, d]));
+  if (!pairs.length) return fb('fb-route', {error: 'This topology needs at least two hosts.'});
+  S.pa = {running: true, stop: false, rows: [], total: pairs.length, next: pairs[0]}; S.tab = 'pingall'; S.preview = null; render();
+  for (const [src, dst] of pairs) {
+    if (S.pa.stop) break;
+    S.pa.next = [src, dst]; fb('fb-route', null, `Ping all: ${src} to ${dst} (${S.pa.rows.length + 1} of ${pairs.length})…`); renderTabs();
+    let r = await api('net', {op: 'ping', src, dst, count: 1}), retry = false;
+    if (!r.ok && !r.offline && up('mininet')) { r = await api('net', {op: 'ping', src, dst, count: 2}); retry = true; }   // the first packet of a new pair can be slow
+    S.pa.rows.push({src, dst, ok: !!r.ok, retry: retry && !!r.ok, rtt: r.rtt, path: r.path,
+                    frame: r.size ? r.size.frame : null, sent: r.sent || 0, recv: r.received || 0, err: r.ok ? '' : (r.offline ? 'dashboard not answering' : 'no reply')});
+    S.out = (S.out && S.pa.rows.length > 1 ? S.out + '\n' : '') + (r.note || r.error || '');
+    renderTabs();
+    if (r.offline) break;
+  }
+  const P = S.pa, ok = P.rows.filter(x => x.ok).length;
+  P.stopped = P.rows.length < P.total; P.running = false;
+  fb('fb-route', {ok: ok === P.rows.length && !P.stopped, [ok === P.rows.length ? 'note' : 'error']:
+    `Ping all: ${ok} of ${P.rows.length} pings answered${P.stopped ? ` (stopped, ${P.total - P.rows.length} not run)` : ''}. Each ping is listed under the map.`});
+  await poll();
+};
+$('btn-trace').onclick = async () => {
+  if (S.src === S.dst) return fb('fb-route', {error: 'Pick two different hosts.'});
+  const r = await act('fb-route', `Tracing the route from ${S.src} to ${S.dst}…`, 'net', {op: 'trace', src: S.src, dst: S.dst});
+  if (r.hops) { S.trace = {...r, src: S.src, dst: S.dst}; S.out = r.out || ''; S.tab = 'trace'; render(); }
+};
+
+// topologies: what is loaded, the list to switch to, save, delete, undo
+async function refreshSaved() {
+  const [l, h, m] = await Promise.all([api('topologies'), api('history'), S.mn ? null : api('mininet_topos')]);
+  if (Array.isArray(l)) S.list = l;
+  if (Array.isArray(h)) S.hist = h;
+  if (m && Array.isArray(m.kinds)) { S.mn = m; renderMnTopos(); }
+}
+// Mininet's standard topologies (mn --topo minimal / single / reversed / linear / tree / torus), built on the
+// server by mininet.topo and mininet.topolib. Rendered once, so typed parameters survive; renderTopoList marks the loaded one.
+function renderMnTopos() {
+  const m = S.mn, num = (id, lbl, v, min, max, step) =>
+    `<label>${esc(lbl)}<input type="number" id="${id}" value="${v}" min="${min}"${max != null ? ` max="${max}"` : ''} step="${step || 1}"></label>`;
+  $('mn-topos').innerHTML = `<div class="tgroup">Mininet topologies</div>` +
+    (m.available ? '' : `<div class="bar warn small">${esc(m.error)}</div>`) +
+    `<div class="mn-links">${num('mn-bw', 'Switch link Mbps', 100, 0.1, null, 'any')}${num('mn-delay', 'Delay ms', 1, 0, null, 'any')}</div>` +
+    m.kinds.map(k => `<div class="titem mn" data-kind="${esc(k.kind)}"><div class="txt"><b>${esc(k.label)}</b><span>${esc(k.desc)}</span>` +
+      `<span class="mono">${esc(k.source)}</span></div><button data-mn="${esc(k.kind)}"${m.available ? '' : ' disabled'}>Load</button>` +
+      (k.params.length ? `<div class="prm">${k.params.map(p => num(`mn-${k.kind}-${p.name}`, p.label, p.default, p.min, p.max)).join('')}</div>` : '') +
+      '</div>').join('');
+}
+$('mn-topos').onclick = async e => {
+  const b = e.target.closest('button[data-mn]'); if (!b) return;
+  const k = S.mn.kinds.find(x => x.kind === b.dataset.mn), params = {};
+  for (const p of k.params) params[p.name] = Number($(`mn-${k.kind}-${p.name}`).value);
+  S.link = null;
+  await act('fb-topo', `Building ${k.label} with Mininet… If the network is running it is updated too (a few seconds).`, 'topology/mininet',
+            {topo: k.kind, params, bw: Number($('mn-bw').value), delay: Number($('mn-delay').value)});
+};
+function renderTopoList() {
+  const t = S.topo, cur = t && S.list.find(x => x.name === t.name), both = up('controller') && up('mininet');
+  const stale = S.procs && (S.procs.controller.stale || S.procs.mininet.stale);
+  $('topo-name').textContent = t ? (cur ? cur.label : t.mininet ? t.mininet.mn : t.name) : 'none';
+  document.querySelectorAll('#mn-topos .titem').forEach(el => el.classList.toggle('cur', !!(t && t.mininet && !t.unsaved && t.mininet.topo === el.dataset.kind)));
+  $('topo-size').textContent = t ? `${t.switches.length} switches, ${t.hosts.length} hosts, ${t.links.length} links` : 'Pick one below.';
+  const [cls, txt] = !t ? ['', ''] : t.unsaved ? ['warn', 'Not saved yet'] : stale ? ['warn', 'Changed since the network started: Restart both to run it']
+    : both ? ['run', 'Running in Mininet'] : ['', 'Not running. Start the controller, then Mininet.'];
+  $('topo-state').className = 'state ' + cls; $('topo-state').textContent = txt;
+  $('save-row').hidden = !(t && t.unsaved);
+  const item = x => {
+    const on = t && !t.unsaved && x.name === t.name;
+    return `<div class="titem ${on ? 'cur' : ''}"><div class="txt"><b>${esc(x.label)}</b><span>${esc(x.size)}</span>${x.builtin ? `<span>${esc(x.desc)}</span>` : ''}</div>` +
+      (on ? '<span class="tag">Loaded</span>' : `<button data-load="${esc(x.name)}">Load</button>`) +
+      (!x.builtin && !on ? `<button class="danger" data-del="${esc(x.name)}" aria-label="Delete ${esc(x.label)}" title="Delete">✕</button>` : '') + '</div>';
+  };
+  const groups = [['Built-in', S.list.filter(x => x.builtin)], ['Saved by you', S.list.filter(x => !x.builtin)]];
+  const html = groups.filter(g => g[1].length).map(([name, xs]) => `<div class="tgroup">${name}</div>` + xs.map(item).join('')).join('');
+  if ($('topo-list').dataset.html !== html) { $('topo-list').innerHTML = html; $('topo-list').dataset.html = html; }
+  const last = S.hist[0];
+  $('btn-undo').disabled = !last;
+  $('btn-undo').title = last ? `Go back to "${last.name}" (${last.counts}), replaced ${last.age}` : 'Nothing to undo yet.';
+}
+$('topo-list').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.load) { S.link = null; await act('fb-topo', 'Loading… If the network is running it is updated too (a few seconds).', 'topology/use', {name: b.dataset.load}); }
+  else if (b.dataset.del && confirm(`Delete the saved topology "${b.dataset.del}"?\nUndo last change can bring it back.`))
+    await act('fb-topo', 'Deleting…', 'topology/delete', {name: b.dataset.del});
+};
+$('btn-undo').onclick = () => { const h = S.hist[0]; if (h) { S.link = null; act('fb-topo', 'Going back… If the network is running it is updated too.', 'history/restore', {id: h.id}); } };
+$('btn-save').onclick = async () => { const name = $('save-name').value.trim() || (S.topo && S.topo.name);
+  let r = await api('topology/save', {name});
+  if (r.exists && confirm(`A saved topology called "${name}" already exists. Replace it?`)) r = await api('topology/save', {name, overwrite: true});
+  fb('fb-topo', r); await refreshSaved(); await poll(); };
+// optional MiniEdit route, for anyone who prefers to draw there
+$('btn-miniedit').onclick = () => act('fb-map', 'Opening MiniEdit…', 'miniedit/launch', {});
+$('btn-import').onclick = async () => { S.mode = 'view'; S.link = null; await act('fb-map', 'Importing… If the network is running it is updated too.', 'import_mn', {}); };
+
+/* ---------------- link panel (live change in View, plain edit in Edit) ---------------- */
+function pickLink(l) { S.link = l; S.linkRes = null; $('link-bw').value = l.bw; $('link-delay').value = l.delay; fb('fb-link'); render(); }
+// Change a link on the running network, then show what happened: a message, the link flashing on the map,
+// and the routes the controller recalculated (the first changed route is lit up straight away).
+async function linkAct(wait, body, kind) {
+  S.linkRes = null;
+  const r = await act('fb-link', wait, 'link', body);
+  if (!r.ok) return;
+  S.linkRes = r;
+  flashLinks([key(body.a, body.b)], kind, r);
+}
+// Flash links on the map for a few seconds and light up the first route that changed
+function flashLinks(keys, kind, r) {
+  S.flash = {keys: new Set(keys), kind, until: Date.now() + 6000};
+  setTimeout(() => { if (S.flash && Date.now() >= S.flash.until) { S.flash = null; render(); } }, 6100);
+  const c = (r.changes || []).find(x => x.after);
+  if (c) { S.src = c.src; S.dst = c.dst; }
+  S.preview = null; render();
+}
+$('links-up-all').onclick = async () => {
+  S.linkRes = null;
+  const r = await act('fb-link', 'Bringing every link back up and recalculating routes…', 'links_up_all', {});
+  if (!r.ok && !(r.links && r.links.length)) return;
+  S.linkRes = r;
+  flashLinks((r.links || []).map(([a, b]) => key(a, b)), 'up', r);
+};
+$('link-apply').onclick = async () => {
+  const bw = parseFloat($('link-bw').value), delay = parseFloat($('link-delay').value);
+  if (!(bw > 0) || !(delay >= 0)) return fb('fb-link', {error: 'Capacity must be above 0 and delay 0 or more.'});
+  if (S.mode === 'edit') { S.link.bw = bw; S.link.delay = delay; fb('fb-link', {note: 'Changed in the draft. Apply topology to use it.'}); return render(); }
+  await linkAct(`Setting ${S.link.a}-${S.link.b} to ${bw} Mbps, ${delay} ms and recalculating routes…`, {a: S.link.a, b: S.link.b, bw, delay}, 'change');
+};
+$('link-down').onclick = () => linkAct(`Taking ${S.link.a}-${S.link.b} down and recalculating routes…`, {a: S.link.a, b: S.link.b, up: false}, 'down');
+$('link-up').onclick = () => linkAct(`Bringing ${S.link.a}-${S.link.b} back up and recalculating routes…`, {a: S.link.a, b: S.link.b, up: true}, 'up');
+
+/* ---------------- built-in topology editor ---------------- */
+$('mode-view').onclick = () => { S.mode = 'view'; S.draft = null; S.link = null; S.linkFrom = null; poll(); };
+$('mode-edit').onclick = () => {
+  if (!S.topo) return;
+  S.draft = {name: S.topo.name, switches: S.topo.switches.map(n => ({id: n.id, x: n.x, y: n.y})), hosts: S.topo.hosts.map(n => ({id: n.id, x: n.x, y: n.y})),
+             links: S.topo.links.map(l => isSS(l) ? {a: l.a, b: l.b, bw: l.bw, delay: l.delay} : {a: l.a, b: l.b})};
+  S.mode = 'edit'; S.tool = 'move'; S.link = null; fb('fb-map'); fb('fb-link'); render();
+};
+$('edit-cancel').onclick = $('mode-view').onclick;
+$('edit-tools').onclick = e => { if (e.target.dataset.tool) { S.tool = e.target.dataset.tool; S.linkFrom = null; render(); } };
+$('edit-apply').onclick = async () => {
+  fb('fb-map', null, 'Applying… If the network is running it is updated to match (a few seconds).');
+  const r = await api('topology/set', {topology: S.draft});
+  if (r.ok) { S.mode = 'view'; S.draft = null; S.link = null; await refreshSaved(); }
+  fb('fb-map', r); await poll();
+};
+const nextId = (list, p) => { let i = 1; while (list.some(n => n.id === p + i)) i++; return p + i; };
+function svgPoint(e) { const p = $('map').createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform($('map').getScreenCTM().inverse()); }
+const unit = (v, lo, span) => Math.min(1, Math.max(0, (v - lo) / span));
+
+let drag = null;
+$('map').addEventListener('pointerdown', e => {
+  const g = e.target.closest('[data-node]');
+  if (S.mode === 'edit' && S.tool === 'move' && g) { drag = S.draft.switches.concat(S.draft.hosts).find(n => n.id === g.dataset.node); $('map').setPointerCapture(e.pointerId); }
+});
+$('map').addEventListener('pointermove', e => { if (!drag) return; const p = svgPoint(e); drag.x = unit(p.x, 70, 860); drag.y = unit(p.y, 60, 440); renderMap(); });
+$('map').addEventListener('pointerup', () => { drag = null; });
+$('map').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.node) { e.preventDefault(); mapClick(e.target, null); } });
+$('map').addEventListener('click', e => mapClick(e.target, e));
+
+function mapClick(target, e) {
+  const g = target.closest('[data-node]'), id = g && g.dataset.node, li = target.dataset.link;
+  if (S.mode === 'view') {
+    if (li !== undefined) { const l = S.topo.links[li]; if (isSS(l)) { const live = online() && S.ctl.links.find(x => key(x.a, x.b) === key(l.a, l.b)); pickLink({a: l.a, b: l.b, bw: live ? live.bw : l.bw, delay: live ? live.delay : l.delay}); } }
+    else if (id && id[0] === 's') { S.sw = id; S.tab = 'flows'; poll(); }
+    return;
+  }
+  const d = S.draft;
+  if (S.tool === 'switch' || S.tool === 'host') {
+    if (id || li !== undefined || !e) return;
+    const p = svgPoint(e), list = S.tool === 'switch' ? d.switches : d.hosts;
+    list.push({id: nextId(list, S.tool === 'switch' ? 's' : 'h'), x: unit(p.x, 70, 860), y: unit(p.y, 60, 440)});
+  } else if (S.tool === 'link' && id) {
+    if (!S.linkFrom) S.linkFrom = id;
+    else {
+      const a = S.linkFrom, b = id; S.linkFrom = null;
+      if (a === b) return render();
+      if (a[0] === 'h' && b[0] === 'h') return fb('fb-map', {error: 'A host connects to a switch, not to another host.'}), render();
+      if (d.links.some(l => key(l.a, l.b) === key(a, b))) return fb('fb-map', {error: 'Those two are already connected.'}), render();
+      const h = a[0] === 'h' ? a : b[0] === 'h' ? b : null;
+      if (h && d.links.some(l => l.a === h || l.b === h)) return fb('fb-map', {error: `${h} is already connected to a switch.`}), render();
+      if (h) { d.links.push({a, b}); fb('fb-map'); }
+      else {  // switch-to-switch: routing needs its real capacity and delay, so ask for them (no silent defaults)
+        askLinkValues(a, b).then(v => {
+          if (!v) { fb('fb-map', {note: `Link ${a}-${b} not added.`}); return render(); }
+          if (d.links.some(l => key(l.a, l.b) === key(a, b))) return render();
+          d.links.push({a, b, bw: v.bw, delay: v.delay});
+          fb('fb-map', {note: `Link ${a}-${b} added to the draft (${v.bw} Mbps, ${v.delay} ms). Apply topology to use it.`}); render();
+        });
+        return render();
+      }
+    }
+  } else if (S.tool === 'delete') {
+    if (id) { d.switches = d.switches.filter(n => n.id !== id); d.hosts = d.hosts.filter(n => n.id !== id); d.links = d.links.filter(l => l.a !== id && l.b !== id); }
+    else if (li !== undefined) d.links.splice(li, 1);
+    S.link = null;
+  } else if (S.tool === 'move' && li !== undefined && isSS(d.links[li])) return pickLink(d.links[li]);
+  render();
+}
+
+// Small dialog asking a new switch-to-switch link's capacity (Mbps) and delay (ms). Resolves to {bw, delay} or null (cancelled).
+function askLinkValues(a, b) {
+  const dlg = $('newlink-dlg');
+  $('newlink-title').textContent = `New link ${a} – ${b}`;
+  $('newlink-bw').value = ''; $('newlink-delay').value = ''; fb('fb-newlink');
+  return new Promise(resolve => {
+    const done = v => { $('newlink-form').onsubmit = null; $('newlink-cancel').onclick = null; dlg.onclose = null; if (dlg.open) dlg.close(); resolve(v); };
+    $('newlink-form').onsubmit = ev => {
+      const bw = parseFloat($('newlink-bw').value), delay = parseFloat($('newlink-delay').value);
+      if (!(bw > 0) || !(delay >= 0)) { ev.preventDefault(); return fb('fb-newlink', {error: 'Capacity must be above 0 and delay 0 or more.'}); }
+      done({bw, delay});
+    };
+    $('newlink-cancel').onclick = () => done(null);
+    dlg.onclose = () => done(null);   // Esc key
+    dlg.showModal(); $('newlink-bw').focus();
+  });
+}
+
+/* ---------------- step-by-step search log (bottom panel) ---------------- */
+// The controller re-runs its selected algorithm (Dijkstra, A* or Bellman-Ford) for the chosen pair and returns every step:
+// start, settle (a switch leaves the queue and its cost becomes final), relax (a link is checked), skip, done / fail;
+// Bellman-Ford has no queue, so it logs round / round_end (with every switch's cost so far) and, in theory, negcycle.
+async function loadSteps() {
+  const a = switchOf(S.src), b = switchOf(S.dst), sws = online() ? S.ctl.switches : [];
+  if (!a || !b || !sws.includes(a) || !sws.includes(b)) { S.steps = null; S.stepsKey = ''; return; }
+  const k = [a, b, S.ctl.algorithm, S.ctl.metric, JSON.stringify(S.ctl.links)].join('§');
+  if (k === S.stepsKey) return;
+  const r = await api(`ctl/steps?src=${encodeURIComponent(a)}&dst=${encodeURIComponent(b)}`);
+  if (r && !r.offline && !r.error && Array.isArray(r.steps)) { S.steps = r; S.stepsKey = k; }
+  else { S.steps = {error: (r && r.error) || 'The controller did not answer.'}; S.stepsKey = ''; }
+}
+const STEP_PATHS = [];   // paths behind clickable rows of the steps log (data-step="index")
+let stepsHtml = '';
+function renderSteps() {
+  const R = S.steps, astar = R && R.algorithm === 'astar', bf = R && R.algorithm === 'bellman_ford', unit = R && R.metric === 'delay' ? ' ms' : '';
+  const host = sw => [S.src, S.dst].filter(h => switchOf(h) === sw).map(h => ` (${esc(h)})`)[0] || '';
+  const n = v => v == null ? '–' : num(v), b = s => `<b class="mono" style="color:var(--ink)">${esc(s)}</b>`;
+  const arrow = p => p.map(esc).join(' → ');
+  // Only the algorithm selected on the controller: its name heads the section, and a log from another algorithm
+  // (or metric) is never shown, even for the moment between switching and the controller's new answer.
+  const sel = online() ? S.ctl.algorithm || 'dijkstra' : null;
+  const title = sel ? `${algoName(sel)} · shortest-path steps` : 'Shortest-path steps';
+  let sub = '', body = '';
+  STEP_PATHS.length = 0;
+  if (!online()) body = '<div class="small mute">Start the controller to see how it searches for the shortest path.</div>';
+  else if (!S.src || !S.dst || !switchOf(S.src) || !switchOf(S.dst)) body = '<div class="small mute">Pick a source and a destination host under Route.</div>';
+  else if (!R) body = '<div class="small mute">Waiting for the controller to discover the switches of this pair. Start Mininet if it is not running.</div>';
+  else if (R.error) body = `<div class="fb bad">${esc(R.error)}</div>`;
+  else if (R.algorithm !== sel || R.metric !== S.ctl.metric) body = `<div class="small mute">Loading the ${esc(algoName(sel))} steps…</div>`;
+  else {
+    const name = algoName(R.algorithm), key = astar ? 'f = g + h' : 'cost g';
+    sub = `${name} · ${esc(R.metric)} metric · ${esc(R.src)}${host(R.src)} → ${esc(R.dst)}${host(R.dst)} · ${R.steps.length} steps · ${R.settled == null ? 'no route' : R.settled + (bf ? ' link checks' : ' switches settled') + ' · cost ' + n(R.cost) + unit}`;
+    const intro = bf ? `<div class="small mute" style="margin-bottom:10px">Bellman-Ford has no queue. Each <b style="color:var(--ink)">round</b> checks every link in both directions and lowers a switch's cost when <b style="color:var(--ink)">cost so far + hop cost</b> is cheaper. It stops after a round where nothing changes (at most one round per switch). Only hops that lowered a cost are listed.</div>`
+      : !astar ? `<div class="small mute" style="margin-bottom:10px">Each step is one hop: <b style="color:var(--ink)">cost so far + hop cost</b>. Dijkstra settles the cheapest switch in the queue, then checks the hops to its neighbours. Click a <span style="color:var(--acc)">settled</span> row to light up its route.</div>`
+      : `<div class="small mute" style="margin-bottom:10px">Each switch waits in a queue. ${name} always takes out the one with the lowest <b style="color:var(--ink)">${key}</b>` +
+      (astar ? ` (g: cost from ${esc(R.src)} so far; h: estimated cost still to go)` : ` (cost from ${esc(R.src)} so far)`) +
+      `, makes its cost final, and checks its links to the switches next to it. Click a <span style="color:var(--acc)">settled</span> row to light up the route found to that switch.</div>`;
+    let heur = '';
+    // What one link costs under the current metric, in the metric's own terms (bandwidth or delay)
+    const why = (bw, delay, c) => R.metric === 'hop' ? '1 hop' : R.metric === 'capacity' ? `${n(bw)} Mbps, cost 1000 ÷ ${n(bw)} = ${n(c)}` : `${n(delay)} ms delay`;
+    const per = R.metric === 'delay' ? ' ms' : '';
+    if (astar && R.heuristic) {
+      const L = R.min_link, lk = L ? `${esc(L.a)}–${esc(L.b)}` : '';
+      const rule = !L ? 'There are no working links, so every estimate is 0.'
+        : R.metric === 'hop' ? `Under hop count every hop costs 1, so h = the fewest hops left to ${esc(R.dst)}. This estimate is exact.`
+        : R.metric === 'capacity' ? `Under capacity a link costs 1000 ÷ its Mbps. The highest-bandwidth link is ${lk} at <b style="color:var(--ink)">${n(L.bw)} Mbps</b>, so no hop can cost less than 1000 ÷ ${n(L.bw)} = ${n(L.cost)}. h = fewest hops left to ${esc(R.dst)} × ${n(L.cost)}.`
+        : `Under delay a link costs its delay. The lowest-delay link is ${lk} at <b style="color:var(--ink)">${n(L.delay)} ms</b>, so no hop can take less than that. h = fewest hops left to ${esc(R.dst)} × ${n(L.delay)} ms.`;
+      heur = `<details class="help" data-help-steps="h" ${S.help.stepsH !== false ? 'open' : ''}><summary>Estimates h used by A* · ${esc(R.metric)} metric</summary><div class="small" style="padding:4px 0 12px;color:#CFCBBF">` +
+        `${rule} It never overestimates, so A* still finds the cheapest route. It is worked out again whenever the metric or a link's bandwidth or delay changes.</div>` +
+        `<div class="row" style="padding-bottom:12px">` + Object.entries(R.heuristic).map(([sw, x]) =>
+          `<span class="mono small bar" style="padding:6px 10px">${esc(sw)}: ${x.hops} hop${x.hops === 1 ? '' : 's'}${R.metric === 'hop' ? '' : ` × ${n(R.min_cost)}${per}`} = <b style="color:var(--ink)">${n(x.h)}${per}</b></span>`).join('') + '</div></details>';
+    }
+    const fx = (s, g) => astar ? ` With h = ${n(s.h)}${per}, f = ${n(g)} + ${n(s.h)} = ${n(s.f)}${per}.` : '';
+    // Dijkstra: one short line per step, about the hop it takes
+    const ok = t => `<span style="color:var(--acc)">${t}</span>`;
+    const brief = s => ({
+      start: () => `Start at ${b(s.node)} · cost 0${bf ? ` · every other switch ∞ · ${s.links} link checks per round (each link both ways)` : ''}`,
+      round: () => `${ok(`<b>Round ${s.round}</b>`)}`,
+      round_end: () => s.changed ? `Round ${s.round} done · ${s.changed} cost${s.changed === 1 ? '' : 's'} lowered` : `Round ${s.round} done · nothing changed, so every cost is final`,
+      negcycle: () => 'Costs still dropping after one round per switch: a negative cycle, so there is no shortest path',
+      settle: () => `${ok('<b>Settle</b>')} ${b(s.node)}${s.path.length > 1 ? ` via ${esc(s.path[s.path.length - 2])}` : ''} · cost ${n(s.g)}${s.node === R.dst ? ' · destination reached' : ''}`,
+      relax: () => `${b(s.from)} → ${b(s.node)}: ${n(s.g - s.cost)} + ${n(s.cost)} = ${n(s.g)} · ` +
+        (!s.better ? `not better than ${n(s.old)}` : s.old == null ? ok('new') : ok(`better than ${n(s.old)}`)),
+      skip: () => `Skip ${b(s.node)} · already settled at ${n(s.best)}`,
+      done: () => `${ok('<b>Done</b>')} · <span class="mono">${arrow([S.src, ...(s.path || []), S.dst])}</span> · cost ${n(s.g)}${unit}${bf ? ` · ${s.checks} link checks in ${s.rounds} rounds` : ''}`,
+      fail: () => `No route to ${b(s.node)}`}[s.kind] || (() => ''))();
+    const rows = R.steps.map((s, i) => {
+      let cls = '', txt = '', queue = '', attr = '';
+      if (s.kind === 'start') txt = `Start at ${b(s.node)} with cost g = 0.${fx(s, 0)} Put it in the queue.`;
+      else if (s.kind === 'settle') {
+        cls = 'set';
+        txt = `<b style="color:var(--acc)">Settle</b> ${b(s.node)}: it has the lowest ${astar ? 'f' : 'cost'} in the queue (g = ${n(s.g)}${per}${astar ? `, h = ${n(s.h)}${per}, f = ${n(s.f)}${per}` : ''}). ` +
+          `Its cheapest route is now final: <span class="mono">${arrow(s.path)}</span>.` + (s.node === R.dst ? ' It is the destination, so the search stops.' : '');
+        queue = s.queue.length ? s.queue.map(([q, g, f]) => `<span class="mono">${esc(q)}</span> ${astar ? 'f ' + n(f) : n(g)}`).join(' · ') : 'empty';
+        if (s.path.length > 1) attr = `data-step="${STEP_PATHS.push({path: s.path, label: `${name} step ${i + 1}: cheapest route to ${s.node}`}) - 1}" tabindex="0" title="Click to light this route up on the map"`;
+      } else if (s.kind === 'relax' && s.better) {
+        txt = `Check link ${b(s.from)} → ${b(s.node)} (${why(s.bw, s.delay, s.cost)}): reaching ${esc(s.node)} this way costs g = ${n(s.g - s.cost)} + ${n(s.cost)} = ${n(s.g)}${per}` +
+          (s.old == null ? ', the first route found to it' : `, cheaper than the ${n(s.old)} found before`) + `.${fx(s, s.g)} ${s.old == null ? 'Put it in' : 'Update it in'} the queue.`;
+      } else if (s.kind === 'relax') {
+        cls = 'dim';
+        txt = `Check link ${b(s.from)} → ${b(s.node)} (${why(s.bw, s.delay, s.cost)}): ${n(s.g - s.cost)} + ${n(s.cost)} = ${n(s.g)} is not cheaper than ${n(s.old)}. Keep the route found before.`;
+      } else if (s.kind === 'skip') {
+        cls = 'dim';
+        txt = `Take an old queue entry for ${b(s.node)} (g = ${n(s.g)}) out of the queue. ${esc(s.node)} is already settled at ${n(s.best)}, so skip it.`;
+      } else if (s.kind === 'done') {
+        cls = 'end';
+        txt = `<b style="color:var(--acc)">Done.</b> Shortest path <span class="mono">${arrow([S.src, ...s.path, S.dst])}</span>, cost ${n(s.g)}${unit}. ${s.settled} switches were settled.`;
+        attr = `data-step="${STEP_PATHS.push({path: [S.src, ...s.path, S.dst], label: `${name} shortest path ${S.src} to ${S.dst}`}) - 1}" tabindex="0" title="Click to light this route up on the map"`;
+      } else if (s.kind === 'round') cls = 'set';
+      else if (s.kind === 'round_end') queue = s.dist.map(([q, g]) => `<span class="mono">${esc(q)}</span> ${n(g)}`).join(' · ');
+      else if (s.kind === 'negcycle') cls = 'bad';
+      else if (s.kind === 'fail') {
+        cls = 'bad'; txt = `The queue is empty and ${b(s.node)} was never reached: there is no route.`;
+      }
+      if (!astar) txt = brief(s);
+      return `<tr class="${cls}" ${attr}><td class="mono mute">${i + 1}</td><td>${txt}</td><td class="small">${queue}</td></tr>`;
+    }).join('');
+    body = intro + heur + `<div class="steps"><table><thead><tr><th>#</th><th>Step</th><th>${bf ? 'Costs after the round' : `Still in the queue (${astar ? 'f' : 'cost'})`}</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  // Only replace the HTML when it changed, so the 2-second refresh does not reset the log's scroll position
+  const html = title + '§' + sub + '§' + body;
+  if (html !== stepsHtml) { stepsHtml = html; $('steps-title').textContent = title; $('steps-sub').innerHTML = sub; $('steps-body').innerHTML = body; }
+}
+$('steps-body').addEventListener('click', e => {
+  const el = e.target.closest('[data-step]'); if (!el) return;
+  const s = STEP_PATHS[+el.dataset.step]; if (s) showPath(s.path, s.label);
+});
+$('steps-body').addEventListener('keydown', e => {
+  if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset.step !== undefined) { e.preventDefault(); e.target.click(); }
+});
+$('steps-body').addEventListener('toggle', e => { if (e.target.dataset && e.target.dataset.helpSteps) { S.help.stepsH = e.target.open; } }, true);
+
+/* ---------------- mock mode (?mock=1): a pretend server so the page can be tried without a network ---------------- */
+// Mock-mode copy of the controller's bellman_ford, same step format.
+function bellmanFordSteps(links, metric, from, to) {
+  const byId = (x, y) => x.slice(1) - y.slice(1), nodes = [...new Set(links.flatMap(l => [l.a, l.b]))].sort(byId);
+  const edges = [];
+  for (const u of nodes) for (const l of links.filter(l => l.a === u || l.b === u).sort((x, y) => byId(x.a === u ? x.b : x.a, y.a === u ? y.b : y.a)))
+    edges.push([u, l.a === u ? l.b : l.a, linkCost(l, metric), l]);
+  const g = {[from]: 0}, prev = {}, steps = [{kind: 'start', node: from, g: 0, links: edges.length}];
+  let checks = 0, k = 0;
+  for (k = 1; k <= Math.max(nodes.length, 1); k++) {
+    let changed = 0; steps.push({kind: 'round', round: k});
+    for (const [u, v, c, l] of edges) {
+      if (!(u in g)) continue;
+      checks++;
+      const nd = g[u] + c, old = v in g ? g[v] : null;
+      if (old === null || nd < old - 1e-9) { g[v] = nd; prev[v] = u; changed++; steps.push({kind: 'relax', node: v, from: u, cost: c, g: nd, old, better: true, bw: l.bw, delay: l.delay}); }
+    }
+    steps.push({kind: 'round_end', round: k, changed, dist: nodes.filter(n => n in g).map(n => [n, g[n]])});
+    if (!changed) break;
+  }
+  const ok = to in g, path = [to];
+  if (ok) while (path[0] !== from) path.unshift(prev[path[0]]);
+  steps.push(ok ? {kind: 'done', node: to, path, g: g[to], checks, rounds: k} : {kind: 'fail', node: to});
+  return {algorithm: 'bellman_ford', metric, src: from, dst: to, min_cost: null, min_link: null, heuristic: null, steps, path: ok ? path : null, cost: ok ? g[to] : null, settled: ok ? checks : null};
+}
+// Mock-mode copy of the controller's search (controller/metric_router.py: search, heuristic, explain), same step format.
+function searchSteps(links, metric, algo, from, to) {
+  const adj = {}, steps = [], ids = new Set();
+  for (const l of links) { const c = linkCost(l, metric); (adj[l.a] = adj[l.a] || []).push([l.b, c, l]); (adj[l.b] = adj[l.b] || []).push([l.a, c, l]); ids.add(l.a); ids.add(l.b); }
+  const byId = (x, y) => x.slice(1) - y.slice(1);
+  for (const n in adj) adj[n].sort((x, y) => byId(x[0], y[0]));
+  const ml = links.reduce((m, l) => !m || linkCost(l, metric) < linkCost(m, metric) ? l : m, null);
+  const minCost = ml ? linkCost(ml, metric) : 0, minLink = ml && {a: ml.a, b: ml.b, cost: minCost, bw: ml.bw, delay: ml.delay};
+  let heuristic = null;
+  const h = {};
+  if (algo === 'astar') {
+    const hops = {[to]: 0}, q = [to];
+    while (q.length) { const u = q.shift(); for (const [v] of adj[u] || []) if (!(v in hops)) { hops[v] = hops[u] + 1; q.push(v); } }
+    heuristic = {};
+    for (const n of Object.keys(hops).sort(byId)) { h[n] = hops[n] * minCost; heuristic[n] = {hops: hops[n], h: h[n]}; }
+  }
+  const hv = n => h[n] || 0, g = {[from]: 0}, prev = {}, seen = new Set(), pq = [[hv(from), 0, from]];
+  const walk = n => { const p = [n]; while (p[0] !== from) p.unshift(prev[p[0]]); return p; };
+  const cmp = (x, y) => x[0] - y[0] || x[1] - y[1] || byId(x[2], y[2]);
+  steps.push({kind: 'start', node: from, g: 0, h: hv(from), f: hv(from)});
+  while (pq.length && !(algo === 'astar' && !(from in h))) {
+    pq.sort(cmp); const [f, d, u] = pq.shift();
+    if (seen.has(u)) { steps.push({kind: 'skip', node: u, g: d, best: g[u]}); continue; }
+    seen.add(u);
+    const best = {};
+    for (const [qf, qd, qn] of pq) if (!seen.has(qn) && (!(qn in best) || qf < best[qn][1])) best[qn] = [qd, qf];
+    const queue = Object.entries(best).map(([qn, [qd, qf]]) => [qn, qd, qf]).sort((x, y) => x[2] - y[2] || x[1] - y[1] || byId(x[0], y[0]));
+    steps.push({kind: 'settle', node: u, g: d, h: hv(u), f, path: walk(u), queue});
+    if (u === to) break;
+    for (const [v, c, l] of adj[u] || []) {
+      if (seen.has(v)) continue;
+      const nd = d + c, old = v in g ? g[v] : null, better = old === null || nd < old - 1e-9;
+      if (better) { g[v] = nd; prev[v] = u; pq.push([nd + hv(v), nd, v]); }
+      steps.push({kind: 'relax', node: v, from: u, cost: c, g: nd, old, h: hv(v), f: nd + hv(v), better, bw: l.bw, delay: l.delay});
+    }
+  }
+  const ok = seen.has(to), path = ok ? walk(to) : null;
+  steps.push(ok ? {kind: 'done', node: to, path, g: g[to], settled: seen.size} : {kind: 'fail', node: to});
+  return {algorithm: algo, metric, src: from, dst: to, min_cost: minCost, min_link: minLink, heuristic, steps, path, cost: ok ? g[to] : null, settled: ok ? seen.size : null};
+}
+const M = {procs: {controller: false, mininet: false}, metric: 'hop', algorithm: 'dijkstra', pairs: [], log: [], down: new Set(), saved: {},
+  topo: {name: 'seven_switch', switches: [['s1',.12,.5],['s2',.48,.06],['s3',.35,.5],['s4',.61,.5],['s5',.35,.94],['s6',.61,.94],['s7',.86,.5]].map(([id,x,y]) => ({id,x,y})),
+    hosts: [['h1',0,.5],['h2',.64,.06],['h3',.35,.72],['h4',.78,.94],['h5',1,.5]].map(([id,x,y]) => ({id,x,y})),
+    links: [['h1','s1'],['h2','s2'],['h3','s3'],['h4','s6'],['h5','s7'],['s1','s2',10,20],['s2','s7',10,20],['s1','s3',100,15],['s3','s4',100,15],['s4','s7',100,15],
+            ['s1','s5',50,2],['s5','s6',50,2],['s6','s7',50,5],['s2','s3',50,5],['s4','s6',50,5]].map(([a,b,bw,delay]) => bw ? {a,b,bw,delay} : {a,b})}};
+function mockApi(path, body) {
+  const t = M.topo, live = () => t.links.filter(isSS).filter(l => !M.down.has(key(l.a, l.b)));
+  const sw = h => { const l = t.links.find(l => l.a === h || l.b === h); return l.a === h ? l.b : l.a; };
+  const ev = (event, detail) => M.log.push({ts: new Date().toISOString().slice(0, 23), event, metric: M.metric, conv_ms: '', total_cost: '', detail});
+  const paths = () => M.pairs.map(([s, d]) => { const r = dijkstra(live(), M.metric, sw(s), sw(d)); return r && {src: s, dst: d, path: [s, ...r.path, d], cost: r.cost}; }).filter(Boolean);
+  const ok = note => ({ok: true, note});
+  if (path === 'procs') return {controller: {running: M.procs.controller, log: 'mock'}, mininet: {running: M.procs.mininet, log: 'mock'}, miniedit: {running: false}};
+  if (path === 'topology') return JSON.parse(JSON.stringify(t));
+  if (path === 'topologies') return ['seven_switch', ...Object.keys(M.saved)].map(name => ({name, label: name, desc: 'Saved by you.', builtin: false, size: '7 switches, 5 hosts, 15 links'}));
+  if (path === 'history') return [];
+  if (path === 'net' && body.op === 'pingall') {
+    const hs = t.hosts.map(h => h.id), res = [];
+    for (const s of hs) for (const d of hs) if (s !== d) res.push({src: s, dst: d, ok: !!M.procs.controller, ms: M.procs.controller ? Math.round(Math.random() * 400 + 50) / 10 : null});
+    const n = res.filter(r => r.ok).length;
+    return {ok: n === res.length, results: res, reachable: n, total: res.length, note: `Ping all: ${n} of ${res.length} host pairs reachable (mock).`, out: 'mock mode: no real pings were sent'};
+  }
+  if (path === 'net' && body.op === 'trace') {
+    const r = dijkstra(live(), M.metric, sw(body.src), sw(body.dst));
+    if (!r) return {ok: false, path: [body.src], hops: [], error: 'No route (mock).', out: 'mock'};
+    if (!M.pairs.some(p => p.includes(body.src) && p.includes(body.dst))) M.pairs.push([body.src, body.dst].sort());
+    const hops = r.path.map((s, i) => { const nx = r.path[i + 1] || body.dst, l = t.links.find(l => key(l.a, l.b) === key(s, nx));
+      return {sw: s, in: 1, out: 2, next: nx, pkts: 3, bw: l && l.bw, delay: l && l.delay}; });
+    return {ok: true, path: [body.src, ...r.path, body.dst], hops, rtt: 12.3, note: `${body.src} -> ${body.dst}: ${[body.src, ...r.path, body.dst].join(' > ')} (mock)`, out: 'mock mode: no real trace was run'};
+  }
+  if (path === 'ctl/state') return !M.procs.controller ? {offline: true} : {metric: M.metric, algorithm: M.algorithm, lb: {enabled: !!M.lb, mode: M.lbMode || 'wrr', metric2_used: M.lbM2 && M.lbM2 !== M.metric ? M.lbM2 : M.metric === 'hop' ? 'capacity' : 'hop', k: 3, stretch: 3}, switches: M.procs.mininet ? t.switches.map(n => n.id) : [],
+    links: M.procs.mininet ? live().map(l => ({...l})) : [], hosts: M.procs.mininet ? [...new Set(M.pairs.flat())].map(id => ({id, mac: id, sw: sw(id)})) : [], paths: M.procs.mininet ? paths() : []};
+  if (path === 'ctl/log') return M.log;
+  if (path === 'ctl/lb') { if ('enabled' in body) M.lb = !!body.enabled; if (body.mode) M.lbMode = body.mode; if (body.metric2) M.lbM2 = body.metric2; return {ok: true, enabled: !!M.lb, mode: M.lbMode || 'wrr', mode_label: M.lbMode || 'wrr', k: 3, stretch: 3}; }
+  if (path.startsWith('ctl/lb?')) { const q = new URLSearchParams(path.split('?')[1]), r = dijkstra(live(), M.metric, sw(q.get('src')), sw(q.get('dst')));
+    return r ? {enabled: M.lb, k: 3, stretch: 3, src: q.get('src'), dst: q.get('dst'), paths: [{path: [q.get('src'), ...r.path, q.get('dst')], cost: r.cost, weight: 1, share: 1, flows: 0}], flows: []} : {error: 'no route'}; }
+  if (path.startsWith('ctl/steps?')) { const q = new URLSearchParams(path.split('?')[1]); return M.algorithm === 'bellman_ford' ? bellmanFordSteps(live(), M.metric, q.get('src'), q.get('dst')) : searchSteps(live(), M.metric, M.algorithm, q.get('src'), q.get('dst')); }
+  if (path === 'ctl/algorithm') { M.algorithm = body.algorithm; ev('algorithm_change', paths().map(p => p.path.join('>')).join('; ')); return ok(); }
+  if (path === 'ctl/flows') { const f = {}; for (const n of t.switches) f[n.id] = []; for (const p of paths()) p.path.slice(1, -1).forEach((s, i, a) => { f[s].push({src: p.src, dst: p.dst, out: [a[i + 1] || p.dst], prio: 10, pkts: '–'}); }); return f; }
+  if (path === 'ctl/metric') { M.metric = body.metric; ev('metric_change', paths().map(p => p.path.join('>')).join('; ')); return ok(); }
+  if (/^(controller|mininet)\/(start|stop)$/.test(path)) { const [n, a] = path.split('/'); M.procs[n] = a === 'start'; if (a === 'stop') M.pairs = []; return ok(n + (a === 'start' ? ' started (mock).' : ' stopped (mock).')); }
+  if (path === 'restart') { M.procs = {controller: true, mininet: true}; M.pairs = []; M.down.clear(); return ok('Restarted (mock).'); }
+  if (path === 'net') { if (!M.pairs.some(p => p.includes(body.src) && p.includes(body.dst))) M.pairs.push([body.src, body.dst].sort()); ev('path_installed', body.src + '-' + body.dst);
+    const r = dijkstra(live(), M.metric, sw(body.src), sw(body.dst)), path = r ? [body.src, ...r.path, body.dst] : null;
+    return new Promise(res => setTimeout(() => res({ok: !!r, path, rtt: r ? Math.round(Math.random() * 300 + 50) / 10 : null, received: r ? 1 : 0, sent: 1,
+      size: {data: 56, icmp: 64, ip: 84, frame: 98},
+      [r ? 'note' : 'error']: `${body.src} -> ${body.dst}: ${r ? 'mock reply, path ' + path.join(' > ') : 'no route'} (no real packets were sent)`, out: 'mock mode: no real ' + body.op + ' was run'}), 60)); }
+  if (path === 'links_up_all') { const before = paths(), links = [...M.down].map(k => k.split('|')); M.down.clear(); const after = paths();
+    const find = (ps, s, d) => (ps.find(p => p.src === s && p.dst === d) || {}).path || null;
+    const changes = M.pairs.map(([s, d]) => ({src: s, dst: d, before: find(before, s, d), after: find(after, s, d)})).filter(c => String(c.before) !== String(c.after));
+    return {ok: true, links, changes, note: links.length ? `Brought ${links.length} link(s) back up (mock). ${changes.length} route(s) changed.` : 'All links are already up (mock).'}; }
+  if (path === 'link') { const l = t.links.find(l => key(l.a, l.b) === key(body.a, body.b)), before = paths();
+    if ('up' in body) { body.up ? M.down.delete(key(l.a, l.b)) : M.down.add(key(l.a, l.b)); ev(body.up ? 'link_up' : 'link_down', l.a + '-' + l.b); }
+    else { l.bw = body.bw; l.delay = body.delay; ev('link_change', l.a + '-' + l.b); }
+    const after = paths(), find = (ps, s, d) => (ps.find(p => p.src === s && p.dst === d) || {}).path || null;
+    const changes = M.pairs.map(([s, d]) => ({src: s, dst: d, before: find(before, s, d), after: find(after, s, d)})).filter(c => String(c.before) !== String(c.after));
+    return {ok: true, changes, note: `Link ${l.a}-${l.b} ${'up' in body ? (body.up ? 'is back up' : 'is down') : 'changed'} (mock). ${changes.length} route(s) changed.`}; }
+  if (path === 'topology/set') { M.topo = {...body.topology, unsaved: true}; M.pairs = []; return ok('Topology applied (mock).'); }
+  if (path === 'topology/save') { M.saved[body.name] = 1; M.topo.name = body.name; delete M.topo.unsaved; return ok('Saved (mock).'); }
+  if (path === 'test') return {ok: true, out: 'mock mode: the test suite needs the real controller and Mininet.'};
+  return {error: 'Not available in mock mode.'};
+}
+
+/* ---------------- start ---------------- */
+$('mock-note').hidden = !MOCK;
+refreshSaved().then(poll); setInterval(() => { if (!drag) poll(); }, 2000);
+</script>
+</body>
+</html>

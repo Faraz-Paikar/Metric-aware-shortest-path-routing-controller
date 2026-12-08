@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Dashboard: run with `sudo python3 dashboard/app.py` (Mininet and MiniEdit need root)."""
-import base64, glob, json, os, re, shutil, signal, subprocess, sys, time, urllib.request
+import base64, glob, json, os, re, shutil, signal, subprocess, sys, threading, time, urllib.request
 from flask import Flask, jsonify, request, send_from_directory
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -14,6 +14,9 @@ CTL, NET = 'http://127.0.0.1:8081/api/', 'http://127.0.0.1:8090/cmd'
 HOME = os.path.expanduser('~' + os.environ.get('SUDO_USER', ''))
 app, procs = Flask(__name__), {}
 SAFE = re.compile(r'[A-Za-z0-9_-]{1,40}')
+ETH_HDR = 14  # Ethernet header bytes added to every IP packet on the wire (no VLAN tag, FCS not counted)
+sys.path.insert(0, ROOT)
+import mininet_topos  # noqa: E402  Mininet's standard topologies (mininet.topo / mininet.topolib)
 
 
 def miniedit_path():
@@ -74,11 +77,11 @@ def miniedit_icons():
     return out
 
 
-def call(url, body=None):
+def call(url, body=None, timeout=15):
     try:
         r = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(),
                                    headers={'Content-Type': 'application/json'})
-        return json.load(urllib.request.urlopen(r, timeout=15))
+        return json.load(urllib.request.urlopen(r, timeout=timeout))
     except Exception as e:
         return {'offline': True, 'error': str(e)}
 
@@ -345,9 +348,32 @@ def topology():
     return jsonify(t)
 
 
+# How the built-in topologies are shown in the dashboard's list (the file names stay as they are).
+BUILTIN = {'default': ('Example network', 'Built-in. Each metric picks a different route from h1 to h4.')}
+
+
 @app.get('/api/topologies')
 def topologies():
-    return jsonify(sorted(os.path.basename(p)[:-5] for p in glob.glob(os.path.join(TOPOS, '*.json'))))
+    """The topologies that can be loaded, built-in first, with a readable label and their size.
+    'original' is the same network as 'default' (only the drawing differs), so it is not listed twice."""
+    out, seen = [], []
+    for p in sorted(glob.glob(os.path.join(TOPOS, '*.json'))):
+        name = os.path.basename(p)[:-5]
+        try:
+            t = json.load(open(p))
+        except (OSError, ValueError):
+            continue
+        builtin = name in PROTECTED
+        if builtin and any(same_net(t, o) for o in seen):
+            continue
+        if builtin:
+            seen.append(t)
+        label, desc = BUILTIN.get(name, (name, 'Built-in.' if builtin else 'Saved by you.'))
+        sw, hs = len(t.get('switches', [])), len(t.get('hosts', []))
+        out.append({'name': name, 'label': label, 'desc': desc, 'builtin': builtin,
+                    'size': '%d switch%s, %d host%s, %d links' % (sw, '' if sw == 1 else 'es', hs, '' if hs == 1 else 's',
+                                                                  len(t.get('links', [])))})
+    return jsonify(sorted(out, key=lambda x: (not x['builtin'], x['name'] != 'default', x['name'])))
 
 
 @app.post('/api/topology/use')
@@ -356,7 +382,44 @@ def topology_use():
     if not SAFE.fullmatch(name) or not os.path.exists(saved_path(name)):
         return jsonify(error='No saved topology called ' + name), 404
     use(json.load(open(saved_path(name))), reason='before switching to ' + name)
-    return jsonify(ok=True, note='Loaded saved topology %s. The previous one is in History.' % name)
+    synced = sync_network()
+    return jsonify(ok=True, note=('Loaded %s. ' % BUILTIN.get(name, (name,))[0]) + (synced + ' ' if synced else '') +
+                   'Undo last change goes back.')
+
+
+@app.get('/api/mininet_topos')
+def mininet_topos_list():
+    """Mininet's standard topologies (mn --topo ...), each with its parameters, for the dashboard's list."""
+    try:
+        import mininet.topolib  # noqa: F401  (only to say whether they can be built here)
+        ok, why = True, ''
+    except Exception as e:  # pylint: disable=broad-except
+        ok, why = False, 'Mininet is not installed for this Python (%s), so these cannot be built.' % e
+    return jsonify(available=ok, error=why, kinds=mininet_topos.kinds())
+
+
+@app.post('/api/topology/mininet')
+def topology_mininet():
+    """Build one of Mininet's standard topologies with mininet.topo / mininet.topolib and load it.
+    Body: {"topo": "tree", "params": {"depth": 2, "fanout": 3}, "bw": 100, "delay": 1}."""
+    b = request.json or {}
+    try:
+        t = mininet_topos.build(str(b.get('topo', '')), b.get('params') or {}, b.get('bw', 100), b.get('delay', 1))
+    except ValueError as e:
+        return jsonify(error=str(e)), 400
+    except ImportError as e:
+        return jsonify(error='Mininet is not installed for this Python, so its topologies cannot be built: %s' % e), 500
+    with SYNC_LOCK:
+        use(t, reason='before loading ' + t['mininet']['mn'])
+        synced = sync_network()
+    renamed = any('mn_name' in n for n in t['switches'] + t['hosts'])
+    sw, hs = len(t['switches']), len(t['hosts'])
+    size = '%d switch%s, %d host%s' % (sw, '' if sw == 1 else 'es', hs, '' if hs == 1 else 's')
+    return jsonify(ok=True, name=t['name'], note='Loaded %s: %s, switch links %g Mbps, %g ms. %s%s'
+                   'Undo last change goes back.' % (
+                       t['mininet']['mn'], size, t['mininet']['bw'], t['mininet']['delay'],
+                       'Nodes were renamed s1.. and h1.. (the controller needs those names). ' if renamed else '',
+                       synced + ' ' if synced else ''))
 
 
 @app.post('/api/topology/save')
@@ -402,7 +465,7 @@ def topology_delete():
     except (OSError, ValueError):
         pass
     os.remove(saved_path(name))
-    return jsonify(ok=True, note='Deleted saved topology %s. A copy is kept in History if you need it back.' % name)
+    return jsonify(ok=True, note='Deleted %s. Undo last change brings it back (then Save it again).' % name)
 
 
 @app.get('/api/history')
@@ -433,8 +496,9 @@ def history_restore():
     unsaved = not (os.path.exists(sp) and same_net(json.load(open(sp)), t))
     t = use(t, unsaved=unsaved, reason='before restoring ' + t.get('name', ''))
     os.remove(f)  # it is the current topology now; what it replaced went into History
-    return jsonify(ok=True, note='Restored %s. What was loaded before is now in History, so you can go back again.'
-                                 % t['name'])
+    synced = sync_network()
+    return jsonify(ok=True, note='Went back to %s. %sClicking Undo last change again switches back.'
+                                 % (t['name'], synced + ' ' if synced else ''))
 
 
 @app.post('/api/topology/discard')
@@ -447,6 +511,46 @@ def topology_discard():
     return jsonify(ok=True, note='Not saved to the dashboard. It stays loaded until you import or pick another one.')
 
 
+@app.post('/api/topology/set')
+def topology_set():
+    """The topology drawn in the dashboard's own editor becomes the loaded one (unsaved until Save is chosen)."""
+    t = (request.json or {}).get('topology') or {}
+    sw = [str(n.get('id', '')) for n in t.get('switches', [])]
+    hs = [str(n.get('id', '')) for n in t.get('hosts', [])]
+    if not sw:
+        return jsonify(error='Add at least one switch.'), 400
+    bad = [i for i in sw if not re.fullmatch(r's[1-9]\d{0,2}', i)] + [i for i in hs if not re.fullmatch(r'h[1-9]\d{0,2}', i)]
+    if bad or len(set(sw + hs)) != len(sw + hs):
+        return jsonify(error='Node names must be unique and look like s1 or h1: ' + ', '.join(bad or ['duplicate name'])), 400
+    known, seen, links = set(sw + hs), set(), []
+    for l in t.get('links', []):
+        a, b = str(l.get('a', '')), str(l.get('b', ''))
+        if a not in known or b not in known or a == b or frozenset((a, b)) in seen or a[0] == b[0] == 'h':
+            return jsonify(error='Link %s-%s is not valid (unknown node, duplicate, or host to host).' % (a, b)), 400
+        seen.add(frozenset((a, b)))
+        e = {'a': a, 'b': b}
+        if a[0] == b[0] == 's':
+            try:
+                e['bw'], e['delay'] = float(l.get('bw') or 100), float(l.get('delay') if l.get('delay') is not None else 1)
+            except (TypeError, ValueError):
+                return jsonify(error='Bandwidth and delay of %s-%s must be numbers.' % (a, b)), 400
+            if e['bw'] <= 0 or e['delay'] < 0:
+                return jsonify(error='Link %s-%s needs a bandwidth above 0 and a delay of 0 or more.' % (a, b)), 400
+        links.append(e)
+    for h in hs:
+        if sum(1 for l in links if h in (l['a'], l['b'])) != 1:
+            return jsonify(error='Host %s must be connected to exactly one switch.' % h), 400
+    clamp = lambda v: min(1.0, max(0.0, float(v or 0)))
+    node = lambda n: {'id': str(n['id']), 'x': clamp(n.get('x')), 'y': clamp(n.get('y'))}
+    name = str(t.get('name') or 'dashboard')
+    name = name if SAFE.fullmatch(name) and name not in PROTECTED else 'dashboard'
+    with SYNC_LOCK:
+        use({'name': name, 'switches': [node(n) for n in t['switches']], 'hosts': [node(n) for n in t.get('hosts', [])],
+             'links': links}, unsaved=True, reason='before applying a topology drawn in the dashboard')
+        synced = sync_network()
+    return jsonify(ok=True, note='Topology applied. ' + (synced + ' ' if synced else '') + 'Save it to keep it in the list.')
+
+
 @app.get('/api/mn_files')
 def list_mn_files():
     return jsonify(mn_files())
@@ -455,6 +559,39 @@ def list_mn_files():
 @app.get('/api/miniedit/icons')
 def icons():
     return jsonify(miniedit_icons())
+
+
+SYNC_LOCK = threading.RLock()  # one topology change at a time (button clicks and the MiniEdit watcher)
+MN_WATCH = {'since': None, 'seen': {}, 'id': 0, 'note': '', 'when': 0}
+
+
+def watch_miniedit():
+    """While MiniEdit is open, a .mn file saved there (Ctrl+S) is imported automatically and the running network is
+    brought in line with it: link bandwidth/delay changes and new switch links are applied live, other changes
+    restart it. The result is shown in the dashboard, so nobody has to click Import."""
+    while True:
+        time.sleep(1.5)
+        try:
+            if not running('miniedit'):
+                MN_WATCH['since'] = None
+                continue
+            files = {f['path']: f['mtime'] for f in mn_files()}
+            if MN_WATCH['since'] is None:  # MiniEdit just opened: only saves from now on count
+                MN_WATCH['since'], MN_WATCH['seen'] = time.time(), files
+                continue
+            saved = [p for p, m in files.items() if m > MN_WATCH['seen'].get(p, MN_WATCH['since'])]
+            if not saved:
+                continue
+            p = max(saved, key=lambda q: files[q])
+            time.sleep(0.5)  # let MiniEdit finish writing the file
+            MN_WATCH['seen'] = {f['path']: f['mtime'] for f in mn_files()}
+            with SYNC_LOCK:
+                use(mn_to_topo(p), unsaved=True, reason='before importing ' + os.path.basename(p) + ' (saved in MiniEdit)')
+                synced = sync_network()
+            note = 'MiniEdit saved %s, so it was imported automatically. %s' % (os.path.basename(p), synced)
+        except Exception as e:
+            note = 'MiniEdit saved a file, but importing it failed: %s' % e
+        MN_WATCH.update(id=MN_WATCH['id'] + 1, note=note.strip(), when=time.time())
 
 
 @app.post('/api/import_mn')
@@ -468,13 +605,16 @@ def import_mn():
             return jsonify(error='No .mn file found yet. In MiniEdit click Save: it saves into this project\'s '
                                  'topologies folder (%s), then click Import again.' % (where(TOPOS)['windows'] or TOPOS)), 404
         p = c[0]['path']
-    try:
-        t = use(mn_to_topo(p), unsaved=True, reason='before importing ' + os.path.basename(p))
-    except Exception as e:
-        return jsonify(error='Could not import %s: %s' % (os.path.basename(p), e)), 400
+    with SYNC_LOCK:
+        try:
+            t = use(mn_to_topo(p), unsaved=True, reason='before importing ' + os.path.basename(p))
+        except Exception as e:
+            return jsonify(error='Could not import %s: %s' % (os.path.basename(p), e)), 400
+        synced = sync_network()
     w = where(p)
     return jsonify(ok=True, imported=p, file=w, name=t['name'], exists=os.path.exists(saved_path(t['name'])),
-                   note='Imported %s (%s). Choose Save or Don\'t save above the canvas.' % (w['windows'] or w['path'], ago(os.path.getmtime(p))))
+                   note='Imported %s (%s). %sSave it to keep it in the list.' % (w['windows'] or w['path'], ago(os.path.getmtime(p)),
+                                                                                synced + ' ' if synced else ''))
 
 
 @app.post('/api/miniedit/launch')
@@ -498,13 +638,14 @@ def miniedit():
         src = t.get('source')
         if src and src.endswith('.mn') and os.path.isfile(src):
             args = ['--open', src]
-            note = 'MiniEdit opened %s for editing. Save there, then Import here.' % os.path.basename(src)
+            note = ('MiniEdit opened %s for editing. Each time you save there (Ctrl+S) the dashboard imports it '
+                    'and updates the running network by itself.' % os.path.basename(src))
         else:
             gen = os.path.join(STATE, 'miniedit_open.mn')
             json.dump(topo_to_mn(t), open(gen, 'w'), indent=1)
             args = ['--open', gen, '--unsaved-name', t['name']]
-            note = ('MiniEdit opened "%s" for editing. Click Save there (it suggests %s.mn), then Import here.'
-                    % (t['name'], t['name']))
+            note = ('MiniEdit opened "%s" for editing. Click Save there (it suggests %s.mn); the dashboard then '
+                    'imports it and updates the running network by itself.' % (t['name'], t['name']))
     # MiniEdit's Save/Open dialogs start in topologies/, where Import looks first
     r = start('miniedit', [sys.executable, path] + args, dict(os.environ, MINIEDIT_SAVE_DIR=TOPOS))
     return jsonify(dict(r, note=note))
@@ -514,8 +655,16 @@ def topo_sig():
     """Fingerprint of the loaded topology's network (what the controller and Mininet were started with)."""
     t = current() or {}
     return json.dumps([sorted(n['id'] for n in t.get('switches', [])), sorted(n['id'] for n in t.get('hosts', [])),
-                       sorted((min(l['a'], l['b']), max(l['a'], l['b']), l.get('bw'), l.get('delay'))
+                       sorted((min(l['a'], l['b']), max(l['a'], l['b']), fnum(l.get("bw")), fnum(l.get("delay")))
                               for l in t.get('links', []))])
+
+
+def fnum(v):
+    """10 and 10.0 are the same link setting."""
+    try:
+        return None if v is None else float(v)
+    except (TypeError, ValueError):
+        return None
 
 
 started_with = {}
@@ -608,6 +757,95 @@ def control(what, act):
     return reply(start_controller() if what == 'controller' else start_mininet())
 
 
+def sync_network():
+    """Bring a running network in line with the loaded topology, so nobody has to press Restart.
+    If only link bandwidth/delay changed, the new values are applied live (no restart, routes recomputed).
+    If switches, hosts or links were added or removed, the running parts are restarted with the new topology,
+    keeping the chosen metric. Returns a sentence for the user, or '' if nothing had to change."""
+    live = [n for n in ('controller', 'mininet') if running(n)]
+    sig = topo_sig()
+    if not live or all(started_with.get(n) == sig for n in live):
+        return ''
+    old = started_with.get('mininet') or started_with.get('controller')
+    new_l, old_l = json.loads(sig), json.loads(old) if old else None
+    shape = lambda s: [s[0], s[1], sorted([l[0], l[1]] for l in s[2])]
+    if old_l and len(live) == 2 and old_l[:2] == new_l[:2]:
+        added = add_links_live(old_l, new_l, sig)
+        if added:
+            return added
+    if old_l and len(live) == 2 and shape(old_l) == shape(new_l):
+        before = {(l[0], l[1]): l for l in old_l[2]}
+        changed = [l for l in new_l[2] if before.get((l[0], l[1])) != l and l[2] is not None]
+        failed = []
+        for a, b, bw, delay in changed:
+            body = {'a': a, 'b': b, 'bw': bw, 'delay': delay}
+            n, c = call(NET, {'op': 'link', **body}), call(CTL + 'link', body)
+            if n.get('offline') or n.get('error') or c.get('offline') or c.get('error'):
+                failed.append('%s-%s' % (a, b))
+        if not failed:
+            for n in live:
+                started_with[n] = sig
+            if not changed:
+                return ''
+            return 'Applied the new link settings to the running network (%s). Routes were recomputed.' % \
+                   ', '.join('%s-%s' % (l[0], l[1]) for l in changed)
+    st0 = call(CTL + 'state') if 'controller' in live else {}
+    metric, algo = st0.get('metric'), st0.get('algorithm')
+    for n in ('mininet', 'controller'):
+        if n in live:
+            stop_proc(n)
+    for n in ('controller', 'mininet'):
+        if n in live:
+            r = start_controller() if n == 'controller' else start_mininet()
+            if r.get('error'):
+                return 'Tried to restart the network with the new topology, but: ' + r['error']
+    if metric and metric != 'hop':
+        call(CTL + 'metric', {'metric': metric})
+    if algo and algo != 'dijkstra':
+        call(CTL + 'algorithm', {'algorithm': algo})
+    t = current() or {}
+    if len(live) == 2:   # wait until the controller has found every link and host, so the next ping works first time
+        want_l = sum(1 for l in t.get('links', []) if l['a'][0] == l['b'][0] == 's')
+        for _ in range(80):
+            st = call(CTL + 'state')
+            if len(st.get('links', [])) >= want_l and len(st.get('hosts', [])) >= len(t.get('hosts', [])):
+                break
+            time.sleep(0.25)
+    return ('The network was restarted with the new topology (%d switches, %d hosts) and is running again. '
+            'The shortest paths are worked out again on the next ping.' % (len(t.get('switches', [])), len(t.get('hosts', []))))
+
+
+def add_links_live(old_l, new_l, sig):
+    """If the only structural change is new switch-to-switch links, add them to the running network instead of
+    restarting it: Mininet creates each link with its capacity and delay and reports them to the controller, which
+    discovers the link, costs it by those values and recomputes the routes. Returns a sentence, or '' to restart."""
+    before = {(l[0], l[1]): l for l in old_l[2]}
+    now = {(l[0], l[1]) for l in new_l[2]}
+    added = [l for l in new_l[2] if (l[0], l[1]) not in before]
+    if not added or not set(before) <= now or not all(l[0][0] == l[1][0] == 's' and l[2] is not None for l in added):
+        return ''
+    for a, b, bw, delay in added:
+        r = call(NET, {'op': 'addlink', 'a': a, 'b': b, 'bw': bw, 'delay': 0 if delay is None else delay}, timeout=30)
+        if r.get('offline') or r.get('error') or not r.get('ok'):
+            return ''  # fall back to a restart
+    for l in new_l[2]:  # existing links whose capacity or delay was edited in the same change
+        old = before.get((l[0], l[1]))
+        if old and old != l and l[2] is not None:
+            body = {'a': l[0], 'b': l[1], 'bw': l[2], 'delay': l[3]}
+            call(NET, {'op': 'link', **body}); call(CTL + 'link', body)
+    want = {frozenset((l[0], l[1])) for l in added}
+    for _ in range(60):  # the controller finds a new link by LLDP within a few seconds
+        st = call(CTL + 'state')
+        if want <= {frozenset((l['a'], l['b'])) for l in st.get('links', [])}:
+            break
+        time.sleep(0.25)
+    for n in ('controller', 'mininet'):
+        started_with[n] = sig
+    return ('Added %s to the running network without a restart. The controller discovered the new link, '
+            'used its capacity and delay, and recomputed the routes.' %
+            ', '.join('%s-%s (%g Mbps, %g ms)' % (l[0], l[1], l[2], l[3] or 0) for l in added))
+
+
 @app.post('/api/restart')
 def restart_all():
     """Restart controller and Mininet so they use the topology that is loaded now."""
@@ -632,6 +870,7 @@ def procs_status():
            for n in ('controller', 'mininet', 'miniedit')}
     for n in ('controller', 'mininet'):
         out[n]['leftover'] = bool(leftovers(n))
+    out['miniedit_sync'] = {'id': MN_WATCH['id'], 'note': MN_WATCH['note'], 'age': time.time() - MN_WATCH['when']}
     return jsonify(out)
 
 
@@ -646,32 +885,194 @@ def net():
     b = request.json or {}
     if not running('mininet'):
         return jsonify(ok=False, error='Mininet is not running. Start it under Processes first.')
-    if b.get('op') in ('ping', 'iperf3') and b.get('src') == b.get('dst'):
+    if b.get('op') in ('ping', 'iperf3', 'trace', 'lbtest') and b.get('src') == b.get('dst'):
         return jsonify(ok=False, error='Pick two different hosts.')
-    r = call(NET, b)
+    synced = sync_network()   # the topology was changed since the network started: catch up first
+    if synced and not running('mininet'):
+        return jsonify(ok=False, error=synced)
+    if b.get('op') == 'lbtest':
+        # every load test starts load balancing afresh: exact WRR shares, and in random mode a new random draw
+        call(CTL + 'lb', {'reset': True})
+    r = call(NET, b, timeout=180)
     if r.get('offline'):
         return jsonify(ok=False, error='Mininet is still starting (or stopped). Try again in a moment.')
     out = r.get('out', '')
-    if 'command not found' in out:
+    if b.get('op') == 'pingall' and 'total' in r:
+        msg = 'Ping all: %d of %d host pairs reachable' % (r['reachable'], r['total'])
+        r['note' if r.get('ok') else 'error'] = msg + ('.' if r.get('ok') else
+                                                      '. Failed pairs are marked in the results. Is the controller running?')
+    elif b.get('op') == 'trace' and 'hops' in r:
+        msg = '%s -> %s: %s' % (b['src'], b['dst'], ' > '.join(r['path']))
+        pm = re.search(r'pmtu (\d+)', out)   # tracepath sizes its probes to the path MTU
+        r['pmtu'] = int(pm.group(1)) if pm else None
+        sizes = ('. Sent: one 98-byte ping, then tracepath probes of up to %d-byte IP packets (%d bytes on the wire)'
+                 % (r['pmtu'], r['pmtu'] + ETH_HDR)) if r['pmtu'] else ''
+        if r.get('ok'):
+            r['note'] = msg + ' (%d switch%s%s)' % (len(r['hops']), '' if len(r['hops']) == 1 else 'es',
+                                                     ', %g ms round trip' % r['rtt'] if r.get('rtt') else '') + sizes
+        else:
+            bad = next((h['error'] for h in r['hops'] if 'error' in h), 'no switch on the way')
+            r['error'] = msg + ': stopped, %s.' % bad
+    elif b.get('op') == 'lbtest' and 'flows' in r:
+        lb_report(b, r)
+    elif 'command not found' in out:
         tool = b.get('op')
         r['error'] = '%s is not installed in WSL. Install it with: sudo apt install %s' % (tool, tool)
     elif b.get('op') == 'ping':
         m = re.search(r'(\d+) packets transmitted, (\d+) received', out)
         avg = re.search(r'= [\d.]+/([\d.]+)/', out)
         st = call(CTL + 'state')
-        path = next((x['path'] for x in st.get('paths', []) if x['src'] == b['src'] and x['dst'] == b['dst']), None)
+        path, cost = None, None
+        for x in st.get('paths', []):   # the controller stores each pair once, in either direction
+            if (x['src'], x['dst']) in ((b['src'], b['dst']), (b['dst'], b['src'])):
+                path, cost = (x['path'] if x['src'] == b['src'] else x['path'][::-1]), x.get('cost')
+        if not path and r.get('ok'):
+            # The packets got through but the controller has no route on record: read the route the
+            # switches actually used from their flow tables, so the path can still be shown.
+            tr = call(CTL + 'trace?src=%s&dst=%s' % (b['src'], b['dst'])).get('path') or []
+            if len(tr) > 2 and tr[-1] == b['dst']:
+                path = tr
+        r.update(path=path, cost=cost, metric=st.get('metric'), sent=int(m.group(1)) if m else 0,
+                 received=int(m.group(2)) if m else 0, rtt=float(avg.group(1)) if avg else None)
+        # Packet size, from ping's own header line "PING 10.0.0.4 (10.0.0.4) 56(84) bytes of data."
+        sz = re.search(r'(\d+)\((\d+)\) bytes of data', out)
+        if sz:
+            data, ip = int(sz.group(1)), int(sz.group(2))
+            r['size'] = {'data': data, 'icmp': data + 8, 'ip': ip, 'frame': ip + ETH_HDR}
         got = '%s/%s replies' % (m.group(2), m.group(1)) if m else 'no replies'
         msg = '%s -> %s: %s%s%s' % (b['src'], b['dst'], got, (', avg %s ms' % avg.group(1)) if avg else '',
                                    (', path ' + ' > '.join(path)) if path else '')
+        if r.get('size'):
+            s = r['size']
+            msg += ('. Each packet is %d bytes on the wire (%d data + 8 ICMP + 20 IP + 14 Ethernet): '
+                    '%d request%s = %d bytes out, %d repl%s = %d bytes back'
+                    % (s['frame'], s['data'], r['sent'], '' if r['sent'] == 1 else 's', r['sent'] * s['frame'],
+                       r['received'], 'y' if r['received'] == 1 else 'ies', r['received'] * s['frame']))
+        if synced:
+            msg = synced + ' ' + msg
         if r.get('ok'):
             r['note'] = msg
         else:
             r['error'] = msg + ('. Is the controller running?' if not running('controller') else
                                 '. The controller found no route; check that the link is up.')
     elif b.get('op') == 'iperf3' and r.get('ok'):
-        m = re.findall(r'([\d.]+ [KMG]bits/sec).*receiver', out)
-        r['note'] = '%s -> %s: %s' % (b['src'], b['dst'], m[-1] if m else 'done') + ' (full output in Test output)'
+        # receiver summary line: "[  5]   0.00-3.04  sec  3.43 MBytes  9.47 Mbits/sec      receiver"
+        m = re.findall(r'([\d.]+-[\d.]+)\s+sec\s+([\d.]+ [KMG]?Bytes)\s+([\d.]+ [KMG]?bits/sec).*receiver', out)
+        if m:
+            secs, amount, rate = m[-1]
+            r['transfer'], r['rate'] = amount, rate
+            r['note'] = ('%s -> %s: %s. %s of data arrived in %s s. On a real wire that is TCP packets of up to %d bytes '
+                         '(1500-byte IP packets + 14 Ethernet). Full output in Test output.'
+                         % (b['src'], b['dst'], rate, amount, secs.split('-')[1], 1500 + ETH_HDR))
+        else:
+            r['note'] = '%s -> %s: done (full output in Test output)' % (b['src'], b['dst'])
     return jsonify(r)
+
+
+def mb(n):
+    return '%.2f MB' % (n / 1e6) if n >= 1e5 else '%.1f KB' % (n / 1e3)
+
+
+def lb_report(b, r):
+    """Load test result: join each UDP flow Mininet sent (by its source port) with the path the controller's weighted
+    round robin gave it and the byte counter of that flow's rule on the ingress switch, then sum per path."""
+    src, dst = b['src'], b['dst']
+    v = call(CTL + 'lb?src=%s&dst=%s&stats=1' % (src, dst))
+    paths, fl = v.get('paths') or [], {f['sport']: f for f in v.get('flows') or [] if f['proto'] == 17}
+    on = bool(v.get('enabled', call(CTL + 'lb').get('enabled')))   # the pair lookup fails if a host is unknown
+    for f in r['flows']:
+        a = fl.get(f['sport'])
+        f['path'] = a['path'] if a else None
+        f['rule_pkts'], f['rule_bytes'] = (a['pkts'], a['bytes']) if a else (None, None)
+    for i, p in enumerate(paths):
+        mine = [f for f in r['flows'] if f['path'] == i]
+        p.update(test_flows=len(mine), test_sent=sum(f['sent'] for f in mine), test_recv=sum(f['recv'] for f in mine),
+                 test_bytes=sum(f['rule_bytes'] or 0 for f in mine))
+    n, frame = len(r['flows']), r['size']['frame']
+    head = '%s -> %s: %d UDP flows of %d-byte packets (%s sent, %d of %d packets arrived)' % (
+        src, dst, n, frame, mb(r['sent'] * frame), r['received'], r['sent'])
+    used = [p for p in paths if p.get('test_flows')]
+    tw = sum(p['weight'] for p in paths) or 1
+    mode, label = v.get('mode', 'wrr'), v.get('mode_label') or 'weighted round robin'
+    lines = ['', '*** Load management: %s (%s, metric %s, up to %s paths%s):'
+             % (label, 'on' if on else 'OFF', v.get('metric', '?'), v.get('k', '?'),
+                '' if mode == 'second' else ', from the third on within %gx the shortest cost' % (v.get('stretch') or 0))]
+    if not on:
+        r['note'] = head + '. Load balancing is off, so every flow took the shortest path. Turn it on and run the test again to spread them.'
+        lines.append('    load balancing is off: every flow used the pair\'s shortest-path rules')
+    elif len(paths) < 2 and not (mode == 'random' and (v.get('pool') or 0) > 1):
+        r['note'] = head + '. The network has only one route between these hosts, so there was nothing to balance.'
+        lines.append('    only one path qualifies for this pair: nothing to balance')
+    else:
+        unassigned = sum(1 for f in r['flows'] if f['path'] is None)
+        if mode == 'random':
+            used_n = sum(1 for p in paths if p['test_flows'])
+            top = sorted(paths, key=lambda p: -p['test_flows'])[:3]
+            r['note'] = head + ('. Random: the %d flows took %d different paths, drawn from all %s loop-free paths '
+                                'between these hosts (each equally likely). Most used: %s.' % (
+                n, used_n, v.get('pool') or '?', '; '.join('%s (%d flow%s)' % (' > '.join(p['path']), p['test_flows'],
+                                                          '' if p['test_flows'] == 1 else 's') for p in top)))
+        else:
+            r['note'] = head + '. %s%s gave flows per path %s (expected %s%s). Bytes per path: %s.' % (
+              label[0].upper() + label[1:], '' if mode == 'random' else ', weights ' + ':'.join(str(p['weight']) for p in paths),
+              '/'.join(str(p['test_flows']) for p in paths), '/'.join('%g' % round(n * p['share'], 1) for p in paths),
+              ' on average' if mode == 'random' else '',
+              ', '.join('%d %s' % (i + 1, mb(p['test_bytes'])) for i, p in enumerate(paths))) + (
+              ' %d flow%s had no load-balancing rule (still being set up or expired).' % (unassigned, '' if unassigned == 1 else 's')
+              if unassigned else '')
+        m2 = v.get('metric2_used') if mode == 'metric2' else None
+        lines.append('  path    cost%s  weight  share   flows  expected   bytes on ingress rule   arrived/sent   route'
+                     % ('  %14s' % (m2 + ' cost') if m2 else ''))
+        for i, p in enumerate(paths):
+            lines.append('  %4d  %6g%s  %6d  %4.0f%%  %6d  %8.1f   %21s   %6d/%-6d   %s' % (
+                i + 1, p['cost'], '  %14g' % p.get('cost2', 0) if m2 else '', p['weight'], 100 * p['share'],
+                p['test_flows'], n * p['share'], mb(p['test_bytes']), p['test_recv'], p['test_sent'],
+                ' > '.join(p['path'])))
+        lines += ['', ' flow  src port  path  rule pkts  rule bytes']
+        for i, f in enumerate(r['flows'], 1):
+            lines.append('%5d  %8d  %4s  %9s  %10s' % (i, f['sport'], '-' if f['path'] is None else f['path'] + 1,
+                                                       '-' if f['rule_pkts'] is None else f['rule_pkts'],
+                                                       '-' if f['rule_bytes'] is None else f['rule_bytes']))
+    # spread over at least two paths; second shortest path mode instead puts every flow on path 2
+    spread = used == paths[1:2] if mode == 'second' else len(used) >= min(2, n)
+    r['ok'] = r['received'] > 0 and (not on or len(paths) < 2 or spread)
+    if not r['ok'] and 'note' in r:
+        r['error'] = r.pop('note')
+    r.update(lb=dict(v, paths=paths), out=r['out'] + '\n'.join(lines))
+
+
+@app.post('/api/links_up_all')
+def links_up_all():
+    """Bring every switch-to-switch link of the loaded topology back up, then report the recalculated routes."""
+    if not running('mininet') or not running('controller'):
+        return jsonify(ok=False, error='Start the controller and Mininet first; links can only be brought up on the running network.')
+    t = current() or {}
+    want = {tuple(sorted((l['a'], l['b']))) for l in t.get('links', []) if l['a'][0] == l['b'][0] == 's'}
+    seen_now = lambda st: {tuple(sorted((l['a'], l['b']))) for l in st.get('links', [])}
+    st = call(CTL + 'state')
+    before = {(p['src'], p['dst']): p['path'] for p in st.get('paths', [])}
+    down = sorted(want - seen_now(st))
+    if not down:
+        return jsonify(ok=True, note='All %d links are already up.' % len(want), links=[], changes=[])
+    failed = [k for k in down if not call(NET, {'op': 'state', 'a': k[0], 'b': k[1], 'up': True}).get('ok')]
+    for _ in range(60):   # wait until the controller has found them all again
+        st = call(CTL + 'state')
+        if not (set(down) - seen_now(st)):
+            break
+        time.sleep(0.25)
+    time.sleep(0.3)
+    st = call(CTL + 'state')
+    missing = sorted(set(down) - seen_now(st))
+    after = {(p['src'], p['dst']): p['path'] for p in st.get('paths', [])}
+    changes = [{'src': k[0], 'dst': k[1], 'before': before.get(k), 'after': after.get(k)}
+               for k in sorted(set(before) | set(after)) if before.get(k) != after.get(k)]
+    names = ', '.join('%s-%s' % k for k in down)
+    note = 'Brought %d link%s back up: %s.' % (len(down), '' if len(down) == 1 else 's', names)
+    if failed or missing:
+        note += ' Not confirmed yet: %s.' % ', '.join('%s-%s' % k for k in sorted(set(failed) | set(missing)))
+    note += (' Routes recalculated: %d changed.' % len(changes)) if changes else \
+        (' Routes recalculated: the installed routes are still the shortest.' if after else ' Ping two hosts to install a route.')
+    return jsonify(ok=not failed, note=note, links=[list(k) for k in down], changes=changes)
 
 
 @app.post('/api/link')
@@ -680,16 +1081,67 @@ def link():
     if not running('mininet') or not running('controller'):
         return jsonify(ok=False, error='Start the controller and Mininet first; link changes apply to the running network.')
     name = '%s-%s' % (b.get('a'), b.get('b'))
+    pair = {b.get('a'), b.get('b')}
+    installed = lambda st: {(p['src'], p['dst']): p['path'] for p in st.get('paths', [])}
+    before = installed(call(CTL + 'state'))
     if 'up' in b:
         n = call(NET, {'op': 'state', **b})
         if n.get('offline') or not n.get('ok'):
             return jsonify(ok=False, error='Could not change %s: %s' % (name, n.get('error', 'Mininet is not running')))
-        return jsonify(ok=True, note='Link %s is %s. The controller reroutes around it.' % (name, 'up' if b['up'] else 'down'))
-    n, c = call(NET, {'op': 'link', **b}), call(CTL + 'link', b)
-    problems = [w for w, r in (('Mininet', n), ('controller', c)) if r.get('offline') or r.get('error')]
-    if problems:
-        return jsonify(ok=False, error='Link %s not fully changed: %s did not accept it.' % (name, ' and '.join(problems)))
-    return jsonify(ok=True, note='Link %s set to %g Mbps, %g ms. Paths recomputed.' % (name, float(b['bw']), float(b['delay'])))
+        seen = False
+        for _ in range(40):   # wait until the controller has noticed, so the routes below are the new ones
+            st = call(CTL + 'state')
+            seen = any({l['a'], l['b']} == pair for l in st.get('links', []))
+            if seen == bool(b['up']):
+                break
+            time.sleep(0.25)
+        time.sleep(0.3)
+        head = ('Link %s is back up.' % name) if b['up'] else ('Link %s is down.' % name)
+        if seen != bool(b['up']):
+            head += ' The controller has not noticed yet, so the routes may change in a moment.'
+    else:
+        try:
+            bw, delay = float(b['bw']), float(b['delay'])
+        except (KeyError, TypeError, ValueError):
+            return jsonify(ok=False, error='Capacity and delay must be numbers.')
+        if bw <= 0 or delay < 0:
+            return jsonify(ok=False, error='Capacity must be above 0 and delay 0 or more.')
+        b.update(bw=bw, delay=delay)
+        n, c = call(NET, {'op': 'link', **b}), call(CTL + 'link', b)
+        problems = [w for w, r in (('Mininet', n), ('controller', c)) if r.get('offline') or r.get('error')]
+        if problems:
+            return jsonify(ok=False, error='Link %s not fully changed: %s did not accept it.' % (name, ' and '.join(problems)))
+        # Keep the loaded topology in step with the network, so the map, the predictions, Save and Undo all use the new values.
+        t = current()
+        if t:
+            for l in t.get('links', []):
+                if {l['a'], l['b']} == pair:
+                    l['bw'], l['delay'] = bw, delay
+            use(t, unsaved=True, reason='before changing link %s' % name)
+            for p in ('controller', 'mininet'):
+                if running(p):
+                    started_with[p] = topo_sig()
+        time.sleep(0.3)
+        head = 'Link %s is now %g Mbps, %g ms.' % (name, bw, delay)
+    st = call(CTL + 'state')
+    after, metric = installed(st), st.get('metric', 'hop')
+    changes = [{'src': k[0], 'dst': k[1], 'before': before.get(k), 'after': after.get(k)}
+               for k in sorted(set(before) | set(after)) if before.get(k) != after.get(k)]
+    fmt = lambda p: ' > '.join(p[1:-1]) if p else 'no route'
+    if changes:
+        tail = 'Routes recalculated: %d changed (%s).%s' % (len(changes), '; '.join(
+            '%s-%s now %s' % (c['src'], c['dst'], fmt(c['after'])) for c in changes),
+            ' The new route is lit up on the map.' if any(c['after'] for c in changes) else '')
+    elif not after:
+        tail = 'No routes are installed yet. Ping two hosts and the controller picks the shortest path with the new values.'
+    elif 'up' not in b and metric == 'hop':
+        tail = ('Routes recalculated: none changed, because under Hop count every link costs 1. '
+                'Pick Capacity or Delay to route by speed or delay.')
+    else:
+        tail = 'Routes recalculated: the %d installed route%s %s still the shortest.' % (
+            len(after), '' if len(after) == 1 else 's', 'is' if len(after) == 1 else 'are')
+    return jsonify(ok=True, note=head + ' ' + tail, changes=changes, link=sorted(pair), metric=metric,
+                   up=b.get('up') if 'up' in b else None)
 
 
 @app.post('/api/test')
@@ -721,4 +1173,5 @@ if __name__ == '__main__':
         if leftovers(n):
             print('Note: a %s from an earlier session is still running; Start/Stop in the dashboard will clean it up.' % what)
     print('Dashboard on http://localhost:5000')
+    threading.Thread(target=watch_miniedit, daemon=True).start()
     app.run(host='127.0.0.1', port=5000, threaded=True)

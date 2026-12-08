@@ -3171,6 +3171,15 @@ class MiniEdit( Frame ):
                         % ', '.join( sorted( bad ) ),
                 parent=self.top ):
             return
+        nolinks = self.linksProblem()
+        if nolinks and not askyesno(
+                title='Links without bandwidth or delay',
+                message='These switch-to-switch links have no bandwidth or delay: %s\n\n'
+                        'The routing controller needs both (right-click the link > Link Properties). '
+                        'Without them the dashboard has to use 100 Mbit and 1 ms.\n\nSave anyway?'
+                        % ', '.join( sorted( nolinks ) ),
+                parent=self.top ):
+            return
 
         fileName = None if saveAs else getattr( self, 'currentFile', None )
         firstSave = not fileName
@@ -4258,6 +4267,9 @@ class MiniEdit( Frame ):
         x, y = c.coords( target )
         c.coords( self.link, self.linkx, self.linky, x, y )
         self.addLink( source, dest, linktype=linkType )
+        if linkType == 'data' and 'Switch' in stags and 'Switch' in dtags:
+            # Routing uses each switch link's capacity and delay, so ask for them now (no silent defaults)
+            self.askNewLinkValues( self.link, source[ 'text' ], dest[ 'text' ] )
         if linkType == 'control':
             controllerName = ''
             switchName = ''
@@ -4546,6 +4558,41 @@ class MiniEdit( Frame ):
         self.canvas.itemconfig(link, dash=(4, 4))
         self.downLinks.add( link )
         self.refreshLinkLights()
+
+    def askNewLinkValues( self, link, a, b ):
+        """Ask a new switch-to-switch link's bandwidth (Mbit) and delay (e.g. 5ms) until both are given or Cancel.
+        Cancel leaves the link without values; saving then warns about it."""
+        opts = {}
+        while True:
+            try:
+                box = LinkDialog( self, title='New link %s - %s: enter Bandwidth and Delay' % ( a, b ),
+                                  linkDefaults=opts )
+            except ValueError:
+                showerror( title='Not a number', message='Bandwidth must be a whole number of Mbit.',
+                           parent=self.top )
+                continue
+            if box.result is None:
+                return
+            opts = box.result
+            if 'bw' in opts and opts.get( 'delay' ):
+                self.links[ link ][ 'linkOpts' ] = opts
+                return
+            showerror( title='Bandwidth and delay needed',
+                       message='The routing controller uses both. Enter a bandwidth (Mbit) and a delay '
+                               '(for example 5ms), or press Cancel.', parent=self.top )
+
+    def linksProblem( self ):
+        "Switch-to-switch links without a bandwidth or delay (the dashboard would have to guess them)."
+        bad = []
+        for d in self.links.values():
+            if d[ 'type' ] != 'data':
+                continue
+            st = self.canvas.gettags( self.widgetToItem[ d[ 'src' ] ] )
+            dt = self.canvas.gettags( self.widgetToItem[ d[ 'dest' ] ] )
+            o = d.get( 'linkOpts' ) or {}
+            if 'Switch' in st and 'Switch' in dt and ( 'bw' not in o or not o.get( 'delay' ) ):
+                bad.append( '%s-%s' % ( d[ 'src' ][ 'text' ], d[ 'dest' ][ 'text' ] ) )
+        return bad
 
     def linkDetails( self, _ignore=None ):
         if ( self.selection is None or

@@ -21,11 +21,12 @@ apt-get update
 #   openvswitch-switch  virtual switches (OpenFlow 1.3)
 #   iproute2            ip / tc: Mininet links, bandwidth and delay
 #   iputils-ping        ping between hosts
+#   iputils-tracepath   tracepath (the dashboard's Traceroute)
 #   iperf3              throughput test
 #   procps              ps / pgrep (the dashboard uses them to find processes)
 #   python3-pip, python3-tk, xterm   pip, MiniEdit's window, MiniEdit host terminals
 #   git, make, gcc      only needed to build Mininet 2.3.0 below
-apt-get install -y openvswitch-switch iproute2 iputils-ping iperf3 procps \
+apt-get install -y openvswitch-switch iproute2 iputils-ping iputils-tracepath iperf3 procps \
                    python3-pip python3-tk xterm git make gcc
 
 echo "==> Mininet"
